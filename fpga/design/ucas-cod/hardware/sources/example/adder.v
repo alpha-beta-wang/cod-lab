@@ -5,7 +5,7 @@ module adder (
 	input  [7:0] operand1,
 	output [7:0] result
 );
-
+		assign result = operand0 + operand1;
 	/*TODO: Please add your logic design here*/
 
 endmodule
