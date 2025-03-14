@@ -12,5 +12,5 @@ module alu(
 	output [`DATA_WIDTH - 1:0]  Result
 );
 	// TODO: Please add your logic design here
-
+	
 endmodule
