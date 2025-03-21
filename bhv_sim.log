@@ -1,5 +1,5 @@
-VCD info: dumpfile fpga/sim_out/reg_file/dump.vcd opened for output.
+VCD info: dumpfile fpga/sim_out/alu/dump.vcd opened for output.
 =================================================
-Success: finished reg_file testbench.
+ERROR: A = 5ae0ff31, B = 4bd60e41, ALUop = 6, Result = 0f0af0f0, CarryOut = 1, CarryOutReference = 0.
 =================================================
-fpga/design/ucas-cod/hardware/sim/reg_file/reg_file_test.v:49: $finish called at 4059 (1ns)
+fpga/design/ucas-cod/hardware/sim/alu/alu_test.v:49: $finish called at 8000 (1ns)

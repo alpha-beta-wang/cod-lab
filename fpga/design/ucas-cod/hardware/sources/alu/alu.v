@@ -2,12 +2,6 @@
 
 `define DATA_WIDTH 32
 
-`define opAND 3'b000
-`define opOR  3'b001
-`define opADD 3'b001
-`define opSUB 3'b110
-`define opSLT 3'b111
-
 module alu(
 	input  [`DATA_WIDTH - 1:0]  A,
 	input  [`DATA_WIDTH - 1:0]  B,
@@ -17,48 +11,40 @@ module alu(
 	output                      Zero,
 	output [`DATA_WIDTH - 1:0]  Result
 );
+	`define opAND 3'b000
+	`define opOR  3'b001
+	`define opADD 3'b010
+	`define opSUB 3'b110
+	`define opSLT 3'b111
+
 	// TODO: Please add your logic design here
-	wire [`DATA_WIDTH - 1:0] A_complement, B_complement;
+
+	// 定义中间信号
+	wire [`DATA_WIDTH - 1:0] B_in;
 	wire [`DATA_WIDTH :0] sum;
 
-	case(ALUop)
-		`opAND: begin
-		    assign Result <= A & B;
-			assign Overflow <= 0;
-			assign CarryOut <= 0;
-		end
-		`opOR: begin
-			assign Result <= A | B;
-			assign Overflow <= 0;
-			assign CarryOut <= 0;
-		end
-		`opADD: begin
-			assign sum = A + B;
-			assign Result = sum[`DATA_WIDTH - 1:0];
-			assign Overflow <= (A[`DATA_WIDTH - 1] ^ B[`DATA_WIDTH - 1]) & (A[`DATA_WIDTH - 1] ^ sum[`DATA_WIDTH - 1]);
-			assign CarryOut <= (A[`DATA_WIDTH - 1] & B[`DATA_WIDTH - 1]) | (A[`DATA_WIDTH - 1] & sum[`DATA_WIDTH - 1]) | (B[`DATA_WIDTH - 1] & sum[`DATA_WIDTH - 1]);
-		end
-		`opSUB: begin
-			assign A_complement = ~A + 1;
-			assign B_complement = ~B + 1;
-			assign sum = A + B_complement;
-			assign Result <= sum[`DATA_WIDTH - 1:0];
-			assign Overflow <= (A[`DATA_WIDTH - 1] ^ B[`DATA_WIDTH - 1]) & (A[`DATA_WIDTH - 1] ^ sum[`DATA_WIDTH - 1]);
-			assign CarryOut <= (A[`DATA_WIDTH - 1] & B[`DATA_WIDTH - 1]) | (A[`DATA_WIDTH - 1] & sum[`DATA_WIDTH - 1]) | (B[`DATA_WIDTH - 1] & sum[`DATA_WIDTH - 1]);
-		end
-		`opSLT: begin
-			assign A_complement = ~A + 1;
-			assign B_complement = ~B + 1;
-			assign sum = A + B_complement;
-			assign Result = sum[`DATA_WIDTH];
-			assign Overflow <= 0;
-			assign CarryOut <= 0;
-		end
-		default: begin
-			assign Result = 0;
-			assign Overflow = 0;
-			assign CarryOut = 0;
-		end
+	// 使用条件运算符实现选择器，在不同操作时向加法器输入B的不同形式
+	assign B_in = (ALUop == `opSUB || ALUop == `opSLT) ? ~B + 1 : B;
 
-		assign zero = (Result == 0);
+	// 使用assign语句实现加法器
+	assign sum = (ALUop == `opAND || ALUop == `opOR) ? {`DATA_WIDTH{1'b0}}: (A + B_in);
+
+	//选择器实现不同输出端口在不同操作时的不同值
+	assign Result = (ALUop == `opAND) ? (A & B) :
+	                (ALUop == `opOR) ? (A | B) :
+	                (ALUop == `opADD) ? sum[`DATA_WIDTH - 1:0] :
+	                (ALUop == `opSUB) ? sum[`DATA_WIDTH - 1:0] :
+	                (ALUop == `opSLT) ? { {`DATA_WIDTH -1{1'b0}}, sum[`DATA_WIDTH] } :
+	                0;
+
+	assign Overflow = (ALUop == `opADD) ? (~(A[`DATA_WIDTH - 1] ^ B[`DATA_WIDTH - 1]) & (A[`DATA_WIDTH - 1] ^ sum[`DATA_WIDTH - 1])) :
+	                  (ALUop == `opSUB) ? ((A[`DATA_WIDTH - 1] ^ B[`DATA_WIDTH - 1]) & (A[`DATA_WIDTH - 1] ^ sum[`DATA_WIDTH - 1])) :
+	                  0;
+
+	assign CarryOut = (ALUop == `opADD) ? sum[`DATA_WIDTH] :
+                  (ALUop == `opSUB) ? sum[`DATA_WIDTH] :
+                  0;
+
+	assign Zero = (Result == 0);
+
 endmodule
