@@ -20,14 +20,16 @@ module alu(
 	// TODO: Please add your logic design here
 
 	// 定义中间信号
-	wire [`DATA_WIDTH - 1:0] B_in;
+	wire cin;
+	wire [`DATA_WIDTH :0] B_in;
 	wire [`DATA_WIDTH :0] sum;
 
-	// 使用条件运算符实现选择器，在不同操作时向加法器输入B的不同形式
-	assign B_in = (ALUop == `opSUB || ALUop == `opSLT) ? ~B + 1 : B;
+	assign B_in = (ALUop == `opSUB | ALUop == `opSLT) ? (~B): B;
 
-	// 使用assign语句实现加法器
-	assign sum = (ALUop == `opAND || ALUop == `opOR) ? {`DATA_WIDTH{1'b0}}: (A + B_in);
+	assign cin = (ALUop == `opSUB | ALUop == `opSLT) ? 1 : 0;
+	
+	// 加法器
+	assign sum = A + B_in + cin;
 
 	//选择器实现不同输出端口在不同操作时的不同值
 	assign Result = (ALUop == `opAND) ? (A & B) :
