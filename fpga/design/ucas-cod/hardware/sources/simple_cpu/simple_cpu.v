@@ -74,7 +74,7 @@ module simple_cpu(
 	`define RMov 4'b0011
 
 	// Instruction Decoding
-	wire [3:0] opType
+	wire [3:0] opType;
 
 	wire [5:0] opcode = Instruction[31:26];
 	wire [4:0] rs = Instruction[25:21];
@@ -98,28 +98,28 @@ module simple_cpu(
 	// assign imme = Instruction[15:0];
 	// assign tarAddr = Instruction[25:0];
 
-	assign opType = (4{(opcode && `Rtype) && (funct[5] == 1'b1)} & `Ralu) | (4{(opcode && `Rtype) && (funct[5:3] == 3'b000)} & `Rsft) |
-					(4{(opcode && `Rtype) && ({funct[5:3], funct[1] }== 4'b0010)} & `Rjmp) | (4{(opcode && `Rtype) && ({funct[5:3], funct[1]} == 4'b0011)} & `Rmov) |
+	assign opType = (4{(opcode && `RType) && (funct[5] == 1'b1)} & `Ralu) | (4{(opcode && `RType) && (funct[5:3] == 3'b000)} & `Rsft) |
+					(4{(opcode && `RType) && ({funct[5:3], funct[1] }== 4'b0010)} & `Rjmp) | (4{(opcode && `RType) && ({funct[5:3], funct[1]} == 4'b0011)} & `Rmov) |
 					(4{(opcode && `REGIMMType)} & `REGIMM) | (4{(opcode[5:1] && `JType)} & `J) | (4{(opcode[5:2] && `ITypeBran)} & `Ibranch) | 
-					(4{(opcode[5:3] && `ITypeCal)} & `Ical) | (4{(opcode[5] && `ITypeMemR)} & `ImemR) | (4{(opcode[5:3] && `ITypeMemW)} & `ImemW);// opType Decode(control + opcode)
+					(4{(opcode[5:3] == `ITypeCal)} & `Ical) | (4{(opcode[5] && `ITypeMemR)} & `ImemR) | (4{(opcode[5:3] == `ITypeMemW)} & `ImemW);// opType Decode(control + opcode)
 
 	// RF control
 	wire [31:0] Read_data_rf;// 用于ImemR指令的读数据
 
-	assign RF_raddr1 = (5{opType == `Ralu}) & rs | (5{opType == `Rsft && funct[5:2] == 2'b0001}) & rs |
+	assign RF_raddr1 = (5{opType == `Ralu}) & rs | (5{(opType == `Rsft) && (funct[5:2] == 2'b0001)}) & rs |
 						(5{opType == `Rjmp}) & rs | (5{opType == `Rmov}) & rs | (5{opType == `REGIMM}) & rs |
 						(5{opType == `Ibranch}) & rs | (5{opType == `Ical}) & rs | (5{opType == `ImemR}) & rs |
 						(5{opType == `ImemW}) & rs;
 	assign RF_raddr2 = (5{opType == `Ralu}) & rt | (5{opType == `Rsft}) & rt | (5{opType == `Rmov}) & rt |
-						(5{opType == `REGIMM && opcode[5:1] == 5'b00010}) & rt | (5{opType == `ImemR}) & rt | 
+						(5{(opType == `REGIMM) && (opcode[5:1] == 5'b00010)}) & rt | (5{opType == `ImemR}) & rt | 
 						(5{opType == `ImemW}) & rt;
 
 	assign RF_wen = (opType == `Ralu) | (opType == `Rsft) | (opType == `Rmov && funct[1:0] == 2'b10 && RF_rdata2 == 0) | 
-					(opType == `Rmov && funct[1:0] == 2'b11 && RF_rdata2 != 0) | (opType == `Rjmp && funct[0] = 1'b1) |
-					(opType == `J && opcode[0] = 1'b1) | (opType == `Ical) | (opType == `ImemR);
-	assign RF_waddr = (5{opType == `Ralu}) & rt | (5{opType == `Rsft}) & rd | (5{opType == `Rmov}) & rd | (5{opType == `Rjmp && funct[0] = 1'b1}) & rd |
-						(5{opType == `J && opcode[0] = 1'b1}) & 5'b11111 | (5{opType == `Ical}) & rt | (5{opType == `ImemR}) & rt;
-	assign RF_wdata = (32{opType == `Ralu}) & aluResult | (32{opType == `Rsft}) &  shiftResult | (32{opType == `Rmov}) & RF_rdata1 | 
+					(opType == `Rmov && funct[1:0] == 2'b11 && RF_rdata2 != 0) | (opType == `Rjmp && funct[0] == 1'b1) |
+					(opType == `J && opcode[0] == 1'b1) | (opType == `Ical) | (opType == `ImemR);
+	assign RF_waddr = (5{opType == `Ralu}) & rt | (5{opType == `Rsft}) & rd | (5{opType == `Rmov}) & rd | (5{(opType == `Rjmp) && (funct[0] == 1'b1)}) & rd |
+						(5{opType == `J && opcode[0] == 1'b1}) & 5'b11111 | (5{opType == `Ical}) & rt | (5{opType == `ImemR}) & rt;
+	assign RF_wdata = (32{opType == `Ralu}) & aluResult | (32{opType == `Rsft}) & shiftResult | (32{opType == `Rmov}) & RF_rdata1 | 
 						(32{opType == `Ical}) & aluResult | (32{opType == `Rjmp && funct[0] = 1'b1}) & PCNext | (32{opType == `ImemR}) & Read_data_rf;
 
 	reg_file rf(
