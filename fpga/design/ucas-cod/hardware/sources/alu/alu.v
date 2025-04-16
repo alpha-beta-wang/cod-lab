@@ -16,6 +16,9 @@ module alu(
 	`define opADD 3'b010
 	`define opSUB 3'b110
 	`define opSLT 3'b111
+	`define opXOR 3'b100
+	`define opNOR 3'b101
+	`define opSLTU 3'b011
 
 	// TODO: Please add your logic design here
 
@@ -24,9 +27,9 @@ module alu(
 	wire [`DATA_WIDTH :0] B_in;
 	wire [`DATA_WIDTH :0] sum;
 
-	assign B_in = (ALUop == `opSUB || ALUop == `opSLT) ? (~B): B;
+	assign B_in = (ALUop == `opSUB || ALUop == `opSLT || ALUop == `opSLTU) ? (~B): B;
 
-	assign cin = (ALUop == `opSUB || ALUop == `opSLT) ? 1 : 0;
+	assign cin = (ALUop == `opSUB || ALUop == `opSLT || ALUop == `opSLTU) ? 1 : 0;
 	
 	// 加法器
 	assign sum = A + B_in + cin;
@@ -37,6 +40,9 @@ module alu(
 	                (ALUop == `opADD) ? sum[`DATA_WIDTH - 1:0] :
 	                (ALUop == `opSUB) ? sum[`DATA_WIDTH - 1:0] :
 	                (ALUop == `opSLT) ? ((A[31]== 0 && B[31] == 1)? 0 :(A[31]== 1 && B[31] == 0)? 1:sum[`DATA_WIDTH - 1]):
+					(ALUop == `opXOR) ? (A ^ B):
+					(ALUop == `opNOR) ? ~(A | B):
+					(ALUop == `opSLTU) ? sum[`DATA_WIDTH - 1]:
 	                0;
 
 	assign Overflow = (ALUop == `opADD) ? (~(A[`DATA_WIDTH - 1] ^ B[`DATA_WIDTH - 1]) & (A[`DATA_WIDTH - 1] ^ sum[`DATA_WIDTH - 1])) :
