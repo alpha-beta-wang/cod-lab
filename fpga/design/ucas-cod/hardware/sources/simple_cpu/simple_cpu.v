@@ -114,6 +114,8 @@ module simple_cpu(
 						{5{(opType == `REGIMM) && (opcode[5:1] == 5'b00010)}} & rt | {5{opType == `ImemR}} & rt | 
 						{5{opType == `ImemW}} & rt;
 
+	wire [31:0] aluResult;
+	
 	assign RF_wen = (opType == `Ralu) | (opType == `Rsft) | (opType == `Rmov && funct[1:0] == 2'b10 && RF_rdata2 == 0) | 
 					(opType == `Rmov && funct[1:0] == 2'b11 && RF_rdata2 != 0) | (opType == `Rjmp && funct[0] == 1'b1) |
 					(opType == `J && opcode[0] == 1'b1) | (opType == `Ical) | (opType == `ImemR);
@@ -172,7 +174,7 @@ module simple_cpu(
 						  {32{opType == `ImemR}} & immeExtend | 
 						  {32{opType == `ImemW}} & immeExtend;// alusrc  与0比较的分支指令自动赋0
 
-	wire [31:0] aluResult;
+	// wire [31:0] aluResult;
 	wire aluzero;
 	alu ALU(
 		.A(aluNum1),
@@ -216,13 +218,17 @@ module simple_cpu(
 					 {32{opType == `Ibranch && opcode[1:0] == 2'b10 && aluZero == 1}} & PCIBranch | 
 					 {32{opType == `Ibranch && opcode[1:0] == 2'b11 && aluZero == 0}} & PCIBranch;
 
+	reg [31:0] PC_reg;
+
 	always @(posedge clk) begin
 		if(rst) begin
-		  	PC <= 32'b0;
+		  	PC_reg <= 32'b0;
 		end else begin
-			PC <= (opType == `Rjmp) ? RF_rdata1 : (PCNext + PCOffset);
+			PC_reg <= (opType == `Rjmp) ? RF_rdata1 : (PCNext + PCOffset);
 		end
 	end
+
+	assign PC = PC_reg;
 
 	// mem control
 	assign MemWrite = opcode[5] & opcode[3];
