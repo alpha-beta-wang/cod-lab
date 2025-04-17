@@ -210,7 +210,7 @@ module simple_cpu(
 
 	assign PCOffset = {32{opType == `REGIMM && REG[0] == 1'b0 && aluZero == 0}} & RF_rdata1 | 
 					 {32{opType == `REGIMM && REG[0] == 1'b1 && aluZero == 1}} & RF_rdata1 |
-					 {32{opType == `J}} & ({32{PC[31:28], 28'b0} | {32{4'b0000, Instr_index[25:0], 2'b00}}}) | 
+					 {32{opType == `J}} & {PC[31:28], Instr_index[25:0], 2'b00} | 
 					 {32{opType == `Ibranch && opcode[1:0] == 2'b00 && aluZero == 1}} & PCIBranch | 
 					 {32{opType == `Ibranch && opcode[1:0] == 2'b01 && aluZero == 0}} & PCIBranch | 
 					 {32{opType == `Ibranch && opcode[1:0] == 2'b10 && aluZero == 1}} & PCIBranch | 
