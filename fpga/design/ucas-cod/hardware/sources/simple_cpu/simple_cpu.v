@@ -216,7 +216,7 @@ module simple_cpu(
 					 {32{opType == `Ibranch && opcode[1:0] == 2'b10 && aluZero == 1}} & PCIBranch | 
 					 {32{opType == `Ibranch && opcode[1:0] == 2'b11 && aluZero == 0}} & PCIBranch;
 
-	always(@posedge clk) begin
+	always @(posedge clk) begin
 		if(rst) begin
 		  	PC <= 32'b0;
 		end else begin
