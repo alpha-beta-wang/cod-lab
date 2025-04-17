@@ -210,17 +210,18 @@ module simple_cpu(
 
 	assign PCOffset = {32{opType == `REGIMM && REG[0] == 1'b0 && aluZero == 0}} & RF_rdata1 | 
 					 {32{opType == `REGIMM && REG[0] == 1'b1 && aluZero == 1}} & RF_rdata1 |
-					 {32{opType == `J}} | {32{PC[31:28], 28'b0} || {32{Instr_index[25:23] ,(Instr_index[25:0] << 2), 2'b00}}} | 
-					 {32{opType == `Ibranch && opcode[1:0] == 2'b00 && aluZero == 1}} & | PCIBranch 
-					 {32{opType == `Ibranch && opcode[1:0] == 2'b01 && aluZero == 0}} & | PCIBranch
-					 {32{opType == `Ibranch && opcode[1:0] == 2'b10 && aluZero == 1}} & | PCIBranch
-					 {32{opType == `Ibranch && opcode[1:0] == 2'b11 && aluZero == 0}} & | PCIBranch;
+					 {32{opType == `J}} & {32{PC[31:28], 28'b0} | {32{4'b0000, Instr_index[25:0], 2'b00}}} | 
+					 {32{opType == `Ibranch && opcode[1:0] == 2'b00 && aluZero == 1}} & PCIBranch | 
+					 {32{opType == `Ibranch && opcode[1:0] == 2'b01 && aluZero == 0}} & PCIBranch | 
+					 {32{opType == `Ibranch && opcode[1:0] == 2'b10 && aluZero == 1}} & PCIBranch | 
+					 {32{opType == `Ibranch && opcode[1:0] == 2'b11 && aluZero == 0}} & PCIBranch;
 
 	always(@posedge clk) begin
 		if(rst) begin
-		  	assign PC <= 32'b0;
+		  	PC <= 32'b0;
 		end else begin
-			assign PC <= opType == `Rjmp ? RF_rdata1 : (PCNext + PCOffset);
+			PC <= (opType == `Rjmp) ? RF_rdata1 : (PCNext + PCOffset);
+		end
 	end
 
 	// mem control
@@ -246,9 +247,9 @@ module simple_cpu(
 						 {32{opType == `ImemR && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b10}} & {(Read_data[31:16]), RF_rdata2[15:0]} | 
 						 {32{opType == `ImemR && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b01}} & {(Read_data[31:8]), RF_rdata2[7:0]} | 
 						 {32{opType == `ImemR && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b00}} & (Read_data[31:0]) | 
-						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b11}} & {RF_rdata[31:8], (Read_data[7:0])} | // lwr
-						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b10}} & {RF_rdata[31:16], (Read_data[15:0])} | 
-						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b01}} & {RF_rdata[31:24], (Read_data[23:0])} | 
+						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b11}} & {RF_rdata2[31:8], (Read_data[7:0])} | // lwr
+						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b10}} & {RF_rdata2[31:16], (Read_data[15:0])} | 
+						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b01}} & {RF_rdata2[31:24], (Read_data[23:0])} | 
 						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b00}} & Read_data[31:0];
 
 	assign Write_strb = {32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & 4'b0001 | // sb
