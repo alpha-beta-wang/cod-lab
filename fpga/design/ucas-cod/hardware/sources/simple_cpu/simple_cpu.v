@@ -255,14 +255,14 @@ module simple_cpu(
 						 {32{opType == `ImemR && opcode[2:0] == 3'b100 && aluResult[1:0] == 2'b11}} & {{24{1'b0}}, (Read_data[31:24])} |
 						 {32{opType == `ImemR && opcode[2:0] == 3'b101 && aluResult[1:0] == 2'b00}} & {{16{1'b0}}, (Read_data[15:0])} | // lhu
 						 {32{opType == `ImemR && opcode[2:0] == 3'b101 && aluResult[1:0] == 2'b10}} & {{16{1'b0}}, (Read_data[31:16])} |
-						 {32{opType == `ImemR && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b11}} & {(Read_data[31:24]), RF_rdata2[23:0]} | // lwl
-						 {32{opType == `ImemR && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b10}} & {(Read_data[31:16]), RF_rdata2[15:0]} | 
-						 {32{opType == `ImemR && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b01}} & {(Read_data[31:8]), RF_rdata2[7:0]} | 
-						 {32{opType == `ImemR && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b00}} & (Read_data[31:0]) | 
-						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b11}} & {RF_rdata2[31:8], (Read_data[7:0])} | // lwr
-						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b10}} & {RF_rdata2[31:16], (Read_data[15:0])} | 
-						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b01}} & {RF_rdata2[31:24], (Read_data[23:0])} | 
-						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b00}} & Read_data[31:0];
+						 {32{opType == `ImemR && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b11}} & Read_data | // lwl
+						 {32{opType == `ImemR && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b10}} & {(Read_data[23:0]), RF_rdata2[7:0]} | 
+						 {32{opType == `ImemR && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b01}} & {(Read_data[15:0]), RF_rdata2[16:0]} | 
+						 {32{opType == `ImemR && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b00}} & {(Read_data[7:0]), RF_rdata2[23:0]} | 
+						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b11}} & {RF_rdata2[31:8], (Read_data[31:24])} | // lwr
+						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b10}} & {RF_rdata2[31:16], (Read_data[31:16])} | 
+						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b01}} & {RF_rdata2[31:24], (Read_data[31:8])} | 
+						 {32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b00}} & Read_data;
 
 	assign Write_strb = {32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & 4'b0001 | // sb
 						{32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b01}} & 4'b0010 | 
