@@ -111,20 +111,22 @@ module simple_cpu(
 						{5{opType == `Ibranch}} & rs | {5{opType == `Ical}} & rs | {5{opType == `ImemR}} & rs |
 						{5{opType == `ImemW}} & rs;
 	assign RF_raddr2 = {5{opType == `Ralu}} & rt | {5{opType == `Rsft}} & rt | {5{opType == `Rmov}} & rt |
-						{5{(opType == `REGIMM) && (opcode[5:1] == 5'b00010)}} & rt | {5{opType == `ImemR}} & rt | 
-						{5{opType == `ImemW}} & rt;
+						{5{opType == `Ibranch}} & rt | {5{opType == `ImemR}} & rt | {5{opType == `ImemW}} & rt;
 
 	wire [31:0] aluResult;
 	wire [31:0] shiftResult;
 	wire [31:0] PCNext;
+	wire [31:0] PCRt;
 	
 	assign RF_wen = (opType == `Ralu) | (opType == `Rsft) | (opType == `Rmov && funct[1:0] == 2'b10 && RF_rdata2 == 0) | 
 					(opType == `Rmov && funct[1:0] == 2'b11 && RF_rdata2 != 0) | (opType == `Rjmp && funct[0] == 1'b1) |
 					(opType == `J && opcode[0] == 1'b1) | (opType == `Ical) | (opType == `ImemR);
-	assign RF_waddr = {5{opType == `Ralu}} & rt | {5{opType == `Rsft}} & rd | {5{opType == `Rmov}} & rd | {5{(opType == `Rjmp) && (funct[0] == 1'b1)}} & rd |
+	assign RF_waddr = {5{opType == `Ralu}} & rd | {5{opType == `Rsft}} & rd | {5{opType == `Rmov}} & rd | {5{(opType == `Rjmp) && (funct[0] == 1'b1)}} & rd |
 						{5{opType == `J && opcode[0] == 1'b1}} & 5'b11111 | {5{opType == `Ical}} & rt | {5{opType == `ImemR}} & rt;
 	assign RF_wdata = {32{opType == `Ralu}} & aluResult | {32{opType == `Rsft}} & shiftResult | {32{opType == `Rmov}} & RF_rdata1 | 
-						{32{opType == `Ical}} & aluResult | {32{opType == `Rjmp && funct[0] == 1'b1}} & PCNext | {32{opType == `ImemR}} & Read_data_rf;
+						{32{opType == `J && opcode[0] == 1'b1}} & PCRt | {32{opType == `Ical && opcode[3:0] != 4'b1111}} & aluResult | 
+						{32{opType == `Ical && opcode[3:0] == 4'b1111}} & {imme[15:0], 16'h0000} | 
+						{32{opType == `Rjmp && funct[0] == 1'b1}} & PCNext | {32{opType == `ImemR}} & Read_data_rf;
 
 	reg_file rf(
 		.clk(clk),
@@ -191,9 +193,10 @@ module simple_cpu(
 	// PC Logic
 	// wire [31:0] PCNext;
 	wire [31:0] PCOffset;
-	wire [31:0] PCIBranch;
+	wire [31:0] PCRegIBranch;
 
 	assign PCNext = PC + 4;
+	assign PCRt = PC + 8;
 	
 	wire [31:0] immeExShift;
 	shifter shifterPC(
@@ -204,17 +207,17 @@ module simple_cpu(
 	);// Sign Extend Shift(for PC)
 
 	// alu aluPC(
-	// 	.A(32'h00000004),
+	// 	.A(PCNext),
 	// 	.B(immeExShift),
 	// 	.ALUop(`ALUopADD),
 	// 	.Overflow(),
 	// 	.CarryOut(),
-	// 	.Result(PCIBranch)
+	// 	.Result(PCRegIBranch)
 	// );
 
-	assign PCOffset = {32{opType == `REGIMM && REG[0] == 1'b0 && aluZero == 0}} & RF_rdata1 | 
-					 {32{opType == `REGIMM && REG[0] == 1'b1 && aluZero == 1}} & RF_rdata1 |
-					 {32{opType == `J}} & {PC[31:28], Instr_index[25:0], 2'b00} | 
+	assign PCOffset = {32{opType == `REGIMM && REG[0] == 1'b0 && aluZero == 0}} & immeExShift | 
+					 {32{opType == `REGIMM && REG[0] == 1'b1 && aluZero == 1}} & immeExShift |
+					//  {32{opType == `J}} & {PC[31:28], Instr_index[25:0], 2'b00} | 
 					 {32{opType == `Ibranch && opcode[1:0] == 2'b00 && aluZero == 1}} & immeExShift | 
 					 {32{opType == `Ibranch && opcode[1:0] == 2'b01 && aluZero == 0}} & immeExShift | 
 					 {32{opType == `Ibranch && opcode[1:0] == 2'b10 && aluZero == 1}} & immeExShift | 
@@ -226,7 +229,8 @@ module simple_cpu(
 		if(rst) begin
 		  	PC_reg <= 32'b0;
 		end else begin
-			PC_reg <= (opType == `Rjmp) ? RF_rdata1 : (PCNext + PCOffset);
+			PC_reg <= (opType == `Rjmp) ? RF_rdata1 : 
+					  (opType == `J) ? {PC[31:28], Instr_index[25:0], 2'b00} : PCNext + PCOffset;
 		end
 	end
 
