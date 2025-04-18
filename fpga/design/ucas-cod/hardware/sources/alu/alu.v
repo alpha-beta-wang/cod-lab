@@ -42,7 +42,7 @@ module alu(
 	                (ALUop == `opSLT) ? ((A[31]== 0 && B[31] == 1)? 0 :(A[31]== 1 && B[31] == 0)? 1:sum[`DATA_WIDTH - 1]):
 					(ALUop == `opXOR) ? (A ^ B):
 					(ALUop == `opNOR) ? ~(A | B):
-					(ALUop == `opSLTU) ? sum[`DATA_WIDTH - 1]:
+					(ALUop == `opSLTU) ? sum[`DATA_WIDTH]:
 	                0;
 
 	assign Overflow = (ALUop == `opADD) ? (~(A[`DATA_WIDTH - 1] ^ B[`DATA_WIDTH - 1]) & (A[`DATA_WIDTH - 1] ^ sum[`DATA_WIDTH - 1])) :

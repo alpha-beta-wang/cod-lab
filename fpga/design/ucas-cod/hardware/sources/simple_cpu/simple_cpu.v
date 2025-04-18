@@ -126,7 +126,7 @@ module simple_cpu(
 	assign RF_wdata = {32{opType == `Ralu}} & aluResult | {32{opType == `Rsft}} & shiftResult | {32{opType == `Rmov}} & RF_rdata1 | 
 						{32{opType == `J && opcode[0] == 1'b1}} & PCRt | {32{opType == `Ical && opcode[3:0] != 4'b1111}} & aluResult | 
 						{32{opType == `Ical && opcode[3:0] == 4'b1111}} & {imme[15:0], 16'h0000} | 
-						{32{opType == `Rjmp && funct[0] == 1'b1}} & PCNext | {32{opType == `ImemR}} & Read_data_rf;
+						{32{opType == `Rjmp && funct[0] == 1'b1}} & PCRt | {32{opType == `ImemR}} & Read_data_rf;
 
 	reg_file rf(
 		.clk(clk),
@@ -142,7 +142,7 @@ module simple_cpu(
 	// Imme Sign Extend
 	wire [31:0] immeExtend;
 	// assign immeExtend = (imme[15] == 0) ? {16'h0000, imme[15:0]} : {16'hFFFF, imme[15:0]};
-	assign immeExtend = {{16{imme[15]}}, imme[15:0]};
+	assign immeExtend = (opType == `Ical && opcode[2] == 1'b1) ? {16'h0000, imme[15:0]} : {{16{imme[15]}}, imme[15:0]};
 
 	// shifter control
 	wire [4:0] B_shamt = {5{opType == `Rsft && funct[5:2] == 4'b0000}} & shamt | {5{opType == `Rsft && funct[5:2] == 4'b0001}} & RF_rdata1;
@@ -164,7 +164,7 @@ module simple_cpu(
 						 {3{opType == `Ralu && funct[3:2] == 2'b10}} & {~funct[0], 2'b11} | 
 						 {3{opType == `REGIMM}} & `ALUopSLTU | 
 						 {3{opType == `Ibranch && opcode[1] == 1'b0}} & `ALUopSUB | 
-						 {3{opType == `Ibranch && opcode[1] == 1'b1}} & `ALUopSLTU | 
+						 {3{opType == `Ibranch && opcode[1] == 1'b1}} & `ALUopSUB | 
 						 {3{opType == `Ical && opcode[2:1] == 2'b00}} & {opcode[1], 2'b10} |
 						 {3{opType == `Ical && opcode[2] == 1'b1}} & {opcode[1], 1'b0, opcode[0]} |
 						 {3{opType == `Ical && opcode[2:1] == 2'b01}} & {~opcode[0], 2'b11} |
@@ -240,7 +240,7 @@ module simple_cpu(
 	assign MemWrite = opcode[5] & opcode[3];
 	assign MemRead = opcode[5] & (~opcode[3]);
 	
-	assign Address = {32{opType == `ImemR}} & aluResult | {32{opType == `ImemW}} & aluResult; 
+	assign Address = {32{opType == `ImemR}} & aluResult | (({32{opType == `ImemW}} & aluResult) & 32'hFFFFFFFC); 
 	
 	assign Read_data_rf = {32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & {{24{Read_data[7]}}, (Read_data[7:0])} | // 掩码：&32'h000000FF
 						 {32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b01}} & {{24{Read_data[15]}}, (Read_data[15:8])} | 
@@ -249,7 +249,7 @@ module simple_cpu(
 						 {32{opType == `ImemR && opcode[2:0] == 3'b001 && aluResult[1:0] == 2'b00}} & {{16{Read_data[15]}}, (Read_data[15:0])} | // lh
 						 {32{opType == `ImemR && opcode[2:0] == 3'b001 && aluResult[1:0] == 2'b10}} & {{16{Read_data[31]}}, (Read_data[31:16])} |
 						 {32{opType == `ImemR && opcode[2:0] == 3'b011}} & (Read_data & 32'hFFFFFFFF) | // lw
-						 {32{opType == `ImemR && opcode[2:0] == 3'b100 && aluResult[1:0] == 2'b00}} & {{24{1'b0}}, (Read_data[7:0])} | // lbu
+						 {32{opType == `ImemR && opcode[2:0] == 3'b100 && aluResult[1:0] == 2'b00}} & {{24{1'b0}}, Read_data[7:0]} | // lbu
 						 {32{opType == `ImemR && opcode[2:0] == 3'b100 && aluResult[1:0] == 2'b01}} & {{24{1'b0}}, (Read_data[15:8])} |
 						 {32{opType == `ImemR && opcode[2:0] == 3'b100 && aluResult[1:0] == 2'b10}} & {{24{1'b0}}, (Read_data[23:16])} |
 						 {32{opType == `ImemR && opcode[2:0] == 3'b100 && aluResult[1:0] == 2'b11}} & {{24{1'b0}}, (Read_data[31:24])} |
@@ -271,16 +271,30 @@ module simple_cpu(
 						{32{opType == `ImemW && opcode[2:0] == 3'b001 && aluResult[1:0] == 2'b00}} & 4'b0011 | // sh
 						{32{opType == `ImemW && opcode[2:0] == 3'b001 && aluResult[1:0] == 2'b10}} & 4'b1100 | 
 						{32{opType == `ImemW && opcode[2:0] == 3'b011}} & 4'b1111 | // sw
-						{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b11}} & 4'b1000 | // swl
-						{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b10}} & 4'b1100 | 
-						{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b01}} & 4'b1110 | 
-						{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b00}} & 4'b1111 | 
-						{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b11}} & 4'b0001 | // swr
-						{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b10}} & 4'b0011 | 
-						{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b01}} & 4'b0111 | 
+						{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b11}} & 4'b1111 | // swl
+						{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b10}} & 4'b0111 | 
+						{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b01}} & 4'b0011 | 
+						{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b00}} & 4'b0001 | 
+						{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b11}} & 4'b1000 | // swr
+						{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b10}} & 4'b1100 | 
+						{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b01}} & 4'b1110 | 
 						{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b00}} & 4'b1111;
 	
-	assign Write_data = {32{opType == `ImemW}} & RF_rdata2;
+	assign Write_data = {32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & {24'h000000, RF_rdata2[7:0]} | // sb
+						{32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b01}} & {16'h0000, RF_rdata2[7:0], 8'h00} | 
+						{32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b10}} & {8'h00, RF_rdata2[7:0], 16'h0000} | 
+						{32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b11}} & {RF_rdata2[7:0], 24'h000000} | 
+						{32{opType == `ImemW && opcode[2:0] == 3'b001 && aluResult[1:0] == 2'b00}} & {16'h0000, RF_rdata2[15:0]} | // sh
+						{32{opType == `ImemW && opcode[2:0] == 3'b001 && aluResult[1:0] == 2'b10}} & {RF_rdata2[15:0], 16'h0000} | 
+						{32{opType == `ImemW && opcode[2:0] == 3'b011}} & RF_rdata2 | // sw
+						{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b00}} & {24'h000000, RF_rdata2[31:24]} | // swl
+						{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b01}} & {16'h0000, RF_rdata2[31:16]} | 
+						{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b10}} & {8'h00, RF_rdata2[31:8]} | 
+						{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b11}} & RF_rdata2 | 
+						{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b11}} & {RF_rdata2[7:0], 24'h000000} | // swr
+						{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b10}} & {RF_rdata2[15:0], 16'h0000} | 
+						{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b01}} & {RF_rdata2[23:0], 8'h00} | 
+						{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b00}} & RF_rdata2;
 
 
 endmodule
