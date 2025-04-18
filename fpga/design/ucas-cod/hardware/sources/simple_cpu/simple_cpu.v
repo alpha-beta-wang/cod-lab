@@ -216,7 +216,7 @@ module simple_cpu(
 	// );
 
 	assign PCOffset = {32{opType == `REGIMM && REG[0] == 1'b0 && aluZero == 0}} & immeExShift | 
-					 {32{opType == `REGIMM && REG[0] == 1'b1 && aluZero == 1}} & immeExShift |
+					 {32{opType == `REGIMM && REG[0] == 1'b1 && aluZero == 0}} & immeExShift |
 					//  {32{opType == `J}} & {PC[31:28], Instr_index[25:0], 2'b00} | 
 					 {32{opType == `Ibranch && opcode[1:0] == 2'b00 && aluZero == 1}} & immeExShift | 
 					 {32{opType == `Ibranch && opcode[1:0] == 2'b01 && aluZero == 0}} & immeExShift | 
