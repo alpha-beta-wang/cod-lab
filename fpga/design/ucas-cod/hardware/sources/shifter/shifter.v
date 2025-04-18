@@ -17,7 +17,7 @@ module shifter (
 
 	assign Result = (Shiftop == `L_SHIFT) ? A[`DATA_WIDTH - 1:0] << B[4:0] :
 					(Shiftop == `LOG_R_SHIFT) ? A[`DATA_WIDTH - 1:0] >> B[4:0] :
-					(Shiftop == `ARITH_R_SHIFT) ? (A[`DATA_WIDTH - 1:0] >> B[4:0]) | (A[`DATA_WIDTH - 1] ? (32'hFFFF << (32 - B[4:0])): 0):
+					(Shiftop == `ARITH_R_SHIFT) ? (A[`DATA_WIDTH - 1:0] >> B[4:0]) | (A[`DATA_WIDTH - 1] ? (32'hFFFFFFFF << (32 - B[4:0])): 0):
 					0;
 	
 endmodule

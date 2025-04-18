@@ -98,15 +98,15 @@ module simple_cpu(
 	// assign imme = Instruction[15:0];
 	// assign tarAddr = Instruction[25:0];
 
-	assign opType = {4{(opcode && `RType) && (funct[5] == 1'b1)}} & `Ralu | {4{(opcode && `RType) && (funct[5:3] == 3'b000)}} & `Rsft |
-					{4{(opcode && `RType) && ({funct[5:3], funct[1] }== 4'b0010)}} & `Rjmp | {4{(opcode && `RType) && ({funct[5:3], funct[1]} == 4'b0011)}} & `Rmov |
-					{4{(opcode && `REGIMMType)}} & `REGIMM | {4{(opcode[5:1] && `JType)}} & `J | {4{(opcode[5:2] && `ITypeBran)}} & `Ibranch | 
-					{4{(opcode[5:3] == `ITypeCal)}} & `Ical | {4{(opcode[5] && `ITypeMemR)}} & `ImemR | {4{(opcode[5:3] == `ITypeMemW)}} & `ImemW;// opType Decode(control + opcode)
+	assign opType = {4{(opcode == `RType) && (funct[5] == 1'b1)}} & `Ralu | {4{(opcode == `RType) && (funct[5:3] == 3'b000)}} & `Rsft |
+					{4{(opcode == `RType) && ({funct[5:3], funct[1] }== 4'b0010)}} & `Rjmp | {4{(opcode == `RType) && ({funct[5:3], funct[1]} == 4'b0011)}} & `Rmov |
+					{4{(opcode == `REGIMMType)}} & `REGIMM | {4{(opcode[5:1] == `JType)}} & `J | {4{(opcode[5:2] == `ITypeBran)}} & `Ibranch | 
+					{4{(opcode[5:3] == `ITypeCal)}} & `Ical | {4{(opcode[5] == `ITypeMemR)}} & `ImemR | {4{(opcode[5:3] == `ITypeMemW)}} & `ImemW;// opType Decode(control + opcode)
 
 	// RF control
 	wire [31:0] Read_data_rf;// 用于ImemR指令的读数据
 
-	assign RF_raddr1 = {5{opType == `Ralu}} & rs | {5{(opType == `Rsft) && (funct[5:2] == 2'b0001)}} & rs |
+	assign RF_raddr1 = {5{opType == `Ralu}} & rs | {5{(opType == `Rsft) && (funct[5:2] == 4'b0001)}} & rs |
 						{5{opType == `Rjmp}} & rs | {5{opType == `Rmov}} & rs | {5{opType == `REGIMM}} & rs |
 						{5{opType == `Ibranch}} & rs | {5{opType == `Ical}} & rs | {5{opType == `ImemR}} & rs |
 						{5{opType == `ImemW}} & rs;
@@ -115,6 +115,8 @@ module simple_cpu(
 						{5{opType == `ImemW}} & rt;
 
 	wire [31:0] aluResult;
+	wire [31:0] shiftResult;
+	wire [31:0] PCNext;
 	
 	assign RF_wen = (opType == `Ralu) | (opType == `Rsft) | (opType == `Rmov && funct[1:0] == 2'b10 && RF_rdata2 == 0) | 
 					(opType == `Rmov && funct[1:0] == 2'b11 && RF_rdata2 != 0) | (opType == `Rjmp && funct[0] == 1'b1) |
@@ -145,7 +147,7 @@ module simple_cpu(
 	// wire [1:0] Shiftop = (2{opType == `Rsft && funct[1:0] == 2'b00}) & `ShiftopSLL | (2{opType == `Rsft && funct[1:0] == 2'b11}) & `ShiftopSRA | 
 	// 					 (2{opType == `Rsft && funct[1:0] == 2'b10}) & `ShiftopSRL;
 	wire [1:0] Shiftop = {2{opType == `Rsft}} & funct[1:0];
-	wire [31:0] shiftResult;                            
+	// wire [31:0] shiftResult;                            
 
 	shifter shifterImme(
 		.A(RF_rdata2),//rt reg
@@ -187,7 +189,7 @@ module simple_cpu(
 	);
 
 	// PC Logic
-	wire [31:0] PCNext;
+	// wire [31:0] PCNext;
 	wire [31:0] PCOffset;
 	wire [31:0] PCIBranch;
 
@@ -196,27 +198,27 @@ module simple_cpu(
 	wire [31:0] immeExShift;
 	shifter shifterPC(
 		.A(immeExtend),
-		.B(2'b10),
-		.Shiftop(ShiftopSLL),
+		.B(5'b00010),
+		.Shiftop(`ShiftopSLL),
 		.Result(immeExShift)
 	);// Sign Extend Shift(for PC)
 
-	alu aluPC(
-		.A(PCNext),
-		.B(immeExShift),
-		.ALUop(ALUopADD),
-		.Overflow(),
-		.CarryOut(),
-		.Result(PCIBranch)
-	);
+	// alu aluPC(
+	// 	.A(32'h00000004),
+	// 	.B(immeExShift),
+	// 	.ALUop(`ALUopADD),
+	// 	.Overflow(),
+	// 	.CarryOut(),
+	// 	.Result(PCIBranch)
+	// );
 
 	assign PCOffset = {32{opType == `REGIMM && REG[0] == 1'b0 && aluZero == 0}} & RF_rdata1 | 
 					 {32{opType == `REGIMM && REG[0] == 1'b1 && aluZero == 1}} & RF_rdata1 |
 					 {32{opType == `J}} & {PC[31:28], Instr_index[25:0], 2'b00} | 
-					 {32{opType == `Ibranch && opcode[1:0] == 2'b00 && aluZero == 1}} & PCIBranch | 
-					 {32{opType == `Ibranch && opcode[1:0] == 2'b01 && aluZero == 0}} & PCIBranch | 
-					 {32{opType == `Ibranch && opcode[1:0] == 2'b10 && aluZero == 1}} & PCIBranch | 
-					 {32{opType == `Ibranch && opcode[1:0] == 2'b11 && aluZero == 0}} & PCIBranch;
+					 {32{opType == `Ibranch && opcode[1:0] == 2'b00 && aluZero == 1}} & immeExShift | 
+					 {32{opType == `Ibranch && opcode[1:0] == 2'b01 && aluZero == 0}} & immeExShift | 
+					 {32{opType == `Ibranch && opcode[1:0] == 2'b10 && aluZero == 1}} & immeExShift | 
+					 {32{opType == `Ibranch && opcode[1:0] == 2'b11 && aluZero == 0}} & immeExShift;
 
 	reg [31:0] PC_reg;
 
