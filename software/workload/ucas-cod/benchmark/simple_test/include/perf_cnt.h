@@ -2,6 +2,8 @@
 #ifndef __PERF_CNT__
 #define __PERF_CNT__
 
+#define cpu_perf_cnt_0 0x60010000
+
 #ifdef __cplusplus
 extern "C" {
 #endif
