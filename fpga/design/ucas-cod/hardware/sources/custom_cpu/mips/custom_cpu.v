@@ -17,8 +17,8 @@ module custom_cpu(
 	//Memory request channel
 	output [31:0] Address,
 	output reg       MemWrite,
-	output reg [31:0] Write_data,
-	output reg [ 3:0] Write_strb,
+	output [31:0] Write_data,
+	output [ 3:0] Write_strb,
 	output reg       MemRead,
 	input         Mem_Req_Ready,
 
@@ -297,7 +297,7 @@ module custom_cpu(
 					{4{(opcode[5:3] == `ITypeCal)}} & `Ical | {4{(opcode[5] == `ITypeMemR)}} & `ImemR | {4{(opcode[5:3] == `ITypeMemW)}} & `ImemW;// opType Decode 并行产生控制信号
 
 	// RF control
-	reg [31:0] Read_data_rf;// 用于ImemR指令的读数据，是对Read_data的处理结果
+	wire [31:0] Read_data_rf;// 用于ImemR指令的读数据，是对Read_data的处理结果
 
 	assign RF_raddr1 = {5{opType == `Ralu}} & rs | {5{(opType == `Rsft) && (funct[5:2] == 4'b0001)}} & rs |
 						{5{opType == `Rjmp}} & rs | {5{opType == `Rmov}} & rs | {5{opType == `REGIMM}} & rs |
@@ -309,7 +309,7 @@ module custom_cpu(
 	reg [31:0] aluResult;// alu运算结果
 	wire [31:0] shiftResult;// shifter运算结果
 	reg [31:0] PCNext;// PC+4
-	reg [31:0] PCRt;// PC+8
+	wire [31:0] PCRt;// PC+8
 	
 	assign RF_wen = (state == `WB && opType == `Ralu) | (state == `WB && opType == `Rsft) | (state == `WB && opType == `Rmov && funct[1:0] == 2'b10 && RF_rdata2 == 0) | 
 					(state == `WB && opType == `Rmov && funct[1:0] == 2'b11 && RF_rdata2 != 0) | (state == `WB && opType == `Rjmp && funct[0] == 1'b1) |
