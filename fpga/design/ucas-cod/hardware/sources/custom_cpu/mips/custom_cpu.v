@@ -67,6 +67,17 @@ module custom_cpu(
   wire [69:0] inst_retire;
   reg [31:0] IR;
 
+	// perfoemance counter
+	reg [31:0] cycle_cnt;
+	always @(posedge clk) begin
+		if (rst) begin
+		cycle_cnt <= 32'b0;
+		end else begin
+		cycle_cnt <= cycle_cnt + 1'b1;
+		end
+	end
+	assign cpu_perf_cnt_0 = cycle_cnt;
+
 // TODO: Please add your custom CPU code here
 	wire			RF_wen;
 	wire [4:0]		RF_waddr;

@@ -250,6 +250,23 @@ int
 puts(const char *s)
 {
 	//TODO: Add your driver code here 
+	volatile unsigned long *status_reg = (unsigned long *)(uart + UART_STATUS);
+    volatile char  *tx_reg  = (char*)(uart + UART_TX_FIFO);
+
+	int count = 0;
+
+	// if (s == NULL)
+    // 	return 0;
+
+    while (*s) {
+        // 等待 FIFO 有空位
+		while (*status_reg & UART_TX_FIFO_FULL)
+			;
+
+    	*tx_reg = *s++;  // 发送字符
+        count++;
+    }
+	return count;
 }
 
 int
