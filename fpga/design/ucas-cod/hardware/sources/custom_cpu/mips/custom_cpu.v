@@ -306,7 +306,7 @@ module custom_cpu(
 	assign RF_raddr2 = {5{opType == `Ralu}} & rt | {5{opType == `Rsft}} & rt | {5{opType == `Rmov}} & rt |
 						{5{opType == `Ibranch}} & rt | {5{opType == `ImemR}} & rt | {5{opType == `ImemW}} & rt;// RF_raddr2 Decode
 
-	reg [31:0] aluResult;// alu运算结果
+	wire [31:0] aluResult;// alu运算结果
 	wire [31:0] shiftResult;// shifter运算结果
 	reg [31:0] PCNext;// PC+4
 	wire [31:0] PCRt;// PC+8
