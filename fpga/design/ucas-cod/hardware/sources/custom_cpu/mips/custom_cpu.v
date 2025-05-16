@@ -6,26 +6,26 @@ module custom_cpu(
 
 	//Instruction request channel
 	output [31:0] PC,
-	output        Inst_Req_Valid,
+	output reg       Inst_Req_Valid,
 	input         Inst_Req_Ready,
 
 	//Instruction response channel
 	input  [31:0] Instruction,
 	input         Inst_Valid,
-	output        Inst_Ready,
+	output reg       Inst_Ready,
 
 	//Memory request channel
 	output [31:0] Address,
-	output        MemWrite,
-	output [31:0] Write_data,
-	output [ 3:0] Write_strb,
-	output        MemRead,
+	output reg       MemWrite,
+	output reg [31:0] Write_data,
+	output reg [ 3:0] Write_strb,
+	output reg       MemRead,
 	input         Mem_Req_Ready,
 
 	//Memory data response channel
 	input  [31:0] Read_data,
 	input         Read_data_Valid,
-	output        Read_data_Ready,
+	output reg       Read_data_Ready,
 
 	input         intr,
 
@@ -64,7 +64,7 @@ module custom_cpu(
 * }
 *
 */
-  wire [69:0] inst_retire;
+//   wire [69:0] inst_retire;
   reg [31:0] IR;
 
 	// perfoemance counter
@@ -126,127 +126,139 @@ module custom_cpu(
 	`define ShiftopSRL 2'b10
 	`define ShiftopSRA 2'b11
 
-	// // Rtype Instruction func code  用于Rtype指令的功能码
-	// `define RAlu 1'b1
-	// `define RSft 3'b000 
-	// `define RJmp 4'b0010 
-	// `define RMov 4'b0011
-
-	//FSM state
-	typedef enum reg[8:0]{
-		INIT = 9'b000000001,
-		IF = 9'b000000010,
-		IW = 9'b000000100,
-		ID = 9'b000001000,
-		EX = 9'b000010000,
-		LD = 9'b000100000,
-		RDW = 9'b001000000,
-		ST = 9'b010000000,
-		WB = 9'b100000000,
-	} state_t;
-	state_t state, next_state;
+	// FSM
+	`define	INIT 9'b000000001
+    `define	IF 9'b000000010
+	`define	IW 9'b000000100	
+	`define	ID 9'b000001000
+	`define	EX 9'b000010000
+	`define	LD 9'b000100000
+	`define	RDW 9'b001000000
+	`define	ST 9'b010000000
+	`define	WB 9'b100000000
+	
+	reg [8:0] state; 
+	reg [8:0] next_state;
 
 	// rst
 	always @(posedge clk) begin
 		if (rst) begin
-			state <= INIT;
+			state <= `INIT;
 			// Inst_Req_Valid = 1'b0;
 			// Inst_Ready = 1'b1;
 			// Read_data_Ready = 1'b1;
 		end else begin
-			state = next_state;
+			state <= next_state;
 		end
 	end
 
 	// next_state cal
 	always @(*) begin
 		case (state)
-			INIT: next_state = IF;
-			IF: begin
+			`INIT: next_state = `IF;
+			`IF: begin
 				if (Inst_Req_Ready) begin
-					next_state = IW;
+					next_state = `IW;
 				end else begin
-					next_state = IF;
+					next_state = `IF;
 				end
 			end
-			IW: begin
+			`IW: begin
 				if (Inst_Valid) begin
-					next_state = ID;
+					next_state = `ID;
 				end else begin
-					next_state = IW;
+					next_state = `IW;
 				end
 			end
-			ID: begin
-				if (IR) next_state = EX;
-				else next_state = IF;
+			`ID: begin
+				if (IR) next_state = `EX;
+				else next_state = `IF;
 			end
-			EX: begin
-				case (opType) begin
-					`Ralu, `Rsft, `Rjmp, `Rmov: next_state = WB;
-					`REGIMM, `Ibranch: next_state = IF;
-					`ImemR: next_state = LD;
-					`ImemW: next_state = ST;
-					default: next_state = IF;
-				endcase
+			`EX: begin
+				// case (opType)
+				// 	`Ralu, `Rsft, `Rjmp, `Rmov, `Ical, `J: next_state = `WB;
+				// 	`REGIMM, `Ibranch: next_state = `IF;
+				// 	`ImemR: next_state = `LD;
+				// 	`ImemW: next_state = `ST;
+				// 	default: next_state = `IF;
+				// endcase
+				if (opType == `Ralu || opType == `Rsft || opType == `Rjmp || opType == `Rmov || opType == `Ical) begin
+					next_state = `WB;
+				end else if (opType == `J && opcode[0] == 1'b0) begin
+					next_state = `IF;
+				end else if (opType == `J && opcode[0] == 1'b1) begin
+					next_state = `WB;
+				end else if (opType == `REGIMM || opType == `Ibranch) begin
+					next_state = `IF;
+				end else if (opType == `ImemR) begin
+					next_state = `LD;
+				end else if (opType == `ImemW) begin
+					next_state = `ST;
+				end else begin
+					next_state = `IF;
+				end
 			end
-			LD: begin
+			`LD: begin
 				if (Mem_Req_Ready) begin
-					next_state = RDW;
+					next_state = `RDW;
 				end else begin
-					next_state = LD;
+					next_state = `LD;
 				end
 			end
-			RDW: begin
+			`RDW: begin
 				if (Read_data_Valid) begin
-					next_state = WB;
+					next_state = `WB;
 				end else begin
-					next_state = RDW;
+					next_state = `RDW;
 				end
 			end
-			ST: begin
+			`ST: begin
 				if (Mem_Req_Ready) begin
-					next_state = IF;
+					next_state = `IF;
 				end else begin
-					next_state = ST;
+					next_state = `ST;
 				end
 			end
-			WB: begin
-				next_state = IF;
+			`WB: begin
+				next_state = `IF;
 			end
-			default: next_state = IF;
+			default: next_state = `IF;
 		endcase
 	end
 
 	// valid & ready signal
 	always @(*) begin
 		case (state)
-			INIT: begin
+			`INIT: begin
 				Inst_Req_Valid = 1'b0;
 				Inst_Ready = 1'b1;
 				Read_data_Ready = 1'b1;
 				MemWrite = 1'b0;
 				MemRead = 1'b0;
 			end
-			IF: begin
+			`IF: begin
 				Inst_Req_Valid = 1'b1;
 				Inst_Ready = 1'b0;
+				Read_data_Ready = 1'b0;
+				MemWrite = 1'b0;
+				MemRead = 1'b0;
 			end
-			IW: begin
+			`IW: begin
 				Inst_Req_Valid = 1'b0;
 				Inst_Ready = 1'b1;
 			end
-			ID: begin
+			`ID: begin
 				Inst_Req_Valid = 1'b0;
 				Inst_Ready = 1'b0;
 			end
-			LD: begin
+			`LD: begin
 				MemRead = 1'b1;
 			end
-			RDW: begin
+			`RDW: begin
 				Read_data_Ready = 1'b1;
-				// MemRead = 1'b1;
+				MemRead = 1'b0;
 			end
-			ST: begin
+			`ST: begin
 				MemWrite = 1'b1;
 				// MemRead = 1'b0;
 			end
@@ -285,7 +297,7 @@ module custom_cpu(
 					{4{(opcode[5:3] == `ITypeCal)}} & `Ical | {4{(opcode[5] == `ITypeMemR)}} & `ImemR | {4{(opcode[5:3] == `ITypeMemW)}} & `ImemW;// opType Decode 并行产生控制信号
 
 	// RF control
-	wire [31:0] Read_data_rf;// 用于ImemR指令的读数据，是对Read_data的处理结果
+	reg [31:0] Read_data_rf;// 用于ImemR指令的读数据，是对Read_data的处理结果
 
 	assign RF_raddr1 = {5{opType == `Ralu}} & rs | {5{(opType == `Rsft) && (funct[5:2] == 4'b0001)}} & rs |
 						{5{opType == `Rjmp}} & rs | {5{opType == `Rmov}} & rs | {5{opType == `REGIMM}} & rs |
@@ -299,9 +311,9 @@ module custom_cpu(
 	reg [31:0] PCNext;// PC+4
 	reg [31:0] PCRt;// PC+8
 	
-	assign RF_wen = (state == WB && opType == `Ralu) | (state == WB && opType == `Rsft) | (state == WB && opType == `Rmov && funct[1:0] == 2'b10 && RF_rdata2 == 0) | 
-					(state == WB && opType == `Rmov && funct[1:0] == 2'b11 && RF_rdata2 != 0) | (state == WB && opType == `Rjmp && funct[0] == 1'b1) |
-					(state == WB && opType == `J && opcode[0] == 1'b1) | (state == WB && opType == `Ical) | (state == WB && opType == `ImemR);// RF_wen Generating
+	assign RF_wen = (state == `WB && opType == `Ralu) | (state == `WB && opType == `Rsft) | (state == `WB && opType == `Rmov && funct[1:0] == 2'b10 && RF_rdata2 == 0) | 
+					(state == `WB && opType == `Rmov && funct[1:0] == 2'b11 && RF_rdata2 != 0) | (state == `WB && opType == `Rjmp && funct[0] == 1'b1) |
+					(state == `WB && opType == `J && opcode[0] == 1'b1) | (state == `WB && opType == `Ical) | (state == `WB && opType == `ImemR);// RF_wen Generating
 	assign RF_waddr = {5{opType == `Ralu}} & rd | {5{opType == `Rsft}} & rd | {5{opType == `Rmov}} & rd | {5{(opType == `Rjmp) && (funct[0] == 1'b1)}} & rd |
 						{5{opType == `J && opcode[0] == 1'b1}} & 5'b11111 | {5{opType == `Ical}} & rt | {5{opType == `ImemR}} & rt;// RF_waddr Generating
 	assign RF_wdata = {32{opType == `Ralu}} & aluResult | {32{opType == `Rsft}} & shiftResult | {32{opType == `Rmov}} & RF_rdata1 | 
@@ -337,26 +349,26 @@ module custom_cpu(
 	);// shifter module
 
 	// Alu Control
-	wire [2:0] aluop = {3{state == ID &&}} & `ALUopADD | 
-						 {3{state == EX && opType == `Ralu && funct[3:2] == 2'b00}} & {funct[1], 2'b10} |
-						 {3{state == EX && opType == `Ralu && funct[3:2] == 2'b01}} & {funct[1], 1'b0, funct[0]} |
-						 {3{state == EX && opType == `Ralu && funct[3:2] == 2'b10}} & {~funct[0], 2'b11} | 
-						 {3{state == EX && opType == `REGIMM}} & `ALUopSLTU | 
-						 {3{state == EX && opType == `Ibranch && opcode[1] == 1'b0}} & `ALUopSUB | 
-						 {3{state == EX && opType == `Ibranch && opcode[1] == 1'b1}} & `ALUopSUB | 
-						 {3{state == EX && opType == `Ical && opcode[2:1] == 2'b00}} & {opcode[1], 2'b10} |
-						 {3{state == EX && opType == `Ical && opcode[2] == 1'b1}} & {opcode[1], 1'b0, opcode[0]} |
-						 {3{state == EX && opType == `Ical && opcode[2:1] == 2'b01}} & {~opcode[0], 2'b11} |
-						 {3{state == EX && opType == `ImemR}} & `ALUopADD | {3{opType == `ImemW}} & `ALUopADD;// aluop Generating
+	wire [2:0] aluop = {3{state == `ID}} & `ALUopADD | 
+						 {3{state != `ID && opType == `Ralu && funct[3:2] == 2'b00}} & {funct[1], 2'b10} |
+						 {3{state != `ID && opType == `Ralu && funct[3:2] == 2'b01}} & {funct[1], 1'b0, funct[0]} |
+						 {3{state != `ID && opType == `Ralu && funct[3:2] == 2'b10}} & {~funct[0], 2'b11} | 
+						 {3{state != `ID && opType == `REGIMM}} & `ALUopSLTU | 
+						 {3{state != `ID && opType == `Ibranch && opcode[1] == 1'b0}} & `ALUopSUB | 
+						 {3{state != `ID && opType == `Ibranch && opcode[1] == 1'b1}} & `ALUopSUB | 
+						 {3{state != `ID && opType == `Ical && opcode[2:1] == 2'b00}} & {opcode[1], 2'b10} |
+						 {3{state != `ID && opType == `Ical && opcode[2] == 1'b1}} & {opcode[1], 1'b0, opcode[0]} |
+						 {3{state != `ID && opType == `Ical && opcode[2:1] == 2'b01}} & {~opcode[0], 2'b11} |
+						 {3{state != `ID && opType == `ImemR}} & `ALUopADD | {3{opType == `ImemW}} & `ALUopADD;// aluop Generating
 	
-	wire [31:0] aluNum1 = (state == ID)? PC_reg : RF_rdata1;// alu操作数1
+	wire [31:0] aluNum1 = (state == `ID)? PC_reg : RF_rdata1;// alu操作数1
 
-	wire [31:0] aluNum2 = {32{state == ID}} & 32'h00000004 | 
-						  {32{state == EX && opType == `Ical}} & immeExtend |
-						  {32{state == EX && opType == `Ralu}} & RF_rdata2 | 
-						  {32{state == EX && opType == `Ibranch && opcode[1] == 1'b0}} & RF_rdata2 | 
-						  {32{state == EX && opType == `ImemR}} & immeExtend | 
-						  {32{state == EX && opType == `ImemW}} & immeExtend;// alusrc  操作数2根据指令类型来源于操作数或寄存器；由于是并行操作，需要与0比较的跳转分支指令此处自动赋0，无需额外写出
+	wire [31:0] aluNum2 = {32{state == `ID}} & 32'h00000004 | 
+						  {32{state != `ID && opType == `Ical}} & immeExtend |
+						  {32{state != `ID && opType == `Ralu}} & RF_rdata2 | 
+						  {32{state != `ID && opType == `Ibranch && opcode[1] == 1'b0}} & RF_rdata2 | 
+						  {32{state != `ID && opType == `ImemR}} & immeExtend | 
+						  {32{state != `ID && opType == `ImemW}} & immeExtend;// alusrc  操作数2根据指令类型来源于操作数或寄存器；由于是并行操作，需要与0比较的跳转分支指令此处自动赋0，无需额外写出
 
 	// wire [31:0] aluResult;
 	wire aluzero;
@@ -375,10 +387,11 @@ module custom_cpu(
 	wire [31:0] PCOffset;// PC的偏移量
 
 	always @(*) begin
-		if (state == ID) begin
+		if (state == `ID) begin
 			PCNext = aluResult;
 		end
 	end
+	// assign PCNext = PC + 4;
 	assign PCRt = PC + 8;
 	
 	wire [31:0] immeExShift;
@@ -389,24 +402,26 @@ module custom_cpu(
 		.Result(immeExShift)
 	);// Sign Extend Shift(for PC)
 
-	assign PCOffset = {32{opType == `REGIMM && REG[0] == 1'b0 && aluZero == 0}} & immeExShift | 
-					 {32{opType == `REGIMM && REG[0] == 1'b1 && aluZero == 0}} & immeExShift |
+	assign PCOffset = {32{state == `EX && opType == `REGIMM && REG[0] == 1'b0 && aluZero == 0}} & immeExShift | 
+					 {32{state == `EX && opType == `REGIMM && REG[0] == 1'b1 && aluZero == 0}} & immeExShift |
 					//  {32{opType == `J}} & {PC[31:28], Instr_index[25:0], 2'b00} | 
-					 {32{opType == `Ibranch && opcode[1:0] == 2'b00 && aluZero == 1}} & immeExShift | 
-					 {32{opType == `Ibranch && opcode[1:0] == 2'b01 && aluZero == 0}} & immeExShift | 
-					 {32{opType == `Ibranch && opcode[1:0] == 2'b10 && aluZero == 1}} & immeExShift | 
-					 {32{opType == `Ibranch && opcode[1:0] == 2'b11 && aluZero == 0}} & immeExShift;// PC偏移量生成
+					 {32{state == `EX && opType == `Ibranch && opcode[1:0] == 2'b00 && aluZero == 1}} & immeExShift | 
+					 {32{state == `EX && opType == `Ibranch && opcode[1:0] == 2'b01 && aluZero == 0}} & immeExShift | 
+					 {32{state == `EX && opType == `Ibranch && opcode[1:0] == 2'b10 && aluZero == 1}} & immeExShift | 
+					 {32{state == `EX && opType == `Ibranch && opcode[1:0] == 2'b11 && aluZero == 0}} & immeExShift;// PC偏移量生成
 
 	reg [31:0] PC_reg;// PC寄存器，接收非阻塞赋值结果
 
 	always @(posedge clk) begin
-		case (state)
-		INIT: PC_reg <= 32'b0;// pc初始化
-		EX: begin
-			PC_reg <= (opType == `Rjmp) ? RF_rdata1 : 
-					  (opType == `J) ? {PC[31:28], Instr_index[25:0], 2'b00} : PCNext + PCOffset;
+		if(rst) begin
+		  	PC_reg <= 32'b0;// pc初始化
+		end else begin
+			PC_reg <= (opType == `Rjmp && state == `EX) ? RF_rdata1 : 
+					  (opType == `J && state == `EX) ? {PC[31:28], Instr_index[25:0], 2'b00} : 
+					  (opType == `Ibranch && state == `EX) ? PCNext + PCOffset :
+					  (state == `ID) ? PCNext + PCOffset :
+					  PC;
 		end
-		default: PC_reg <= PC_reg;
 	end
 
 	assign PC = PC_reg;
@@ -417,8 +432,8 @@ module custom_cpu(
 	
 	assign Address = {32{opType == `ImemR}} & aluResult | (({32{opType == `ImemW}} & aluResult) & 32'hFFFFFFFC); 
 	
-	always @(*) begin
-	    if (state == RDW && Mem_Req_Ready && Read_data_Valid) begin	
+	// always @(*) begin
+	//     if (state == `RDW && Mem_Req_Ready && Read_data_Valid) begin	
 			assign Read_data_rf = {32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & {{24{Read_data[7]}}, (Read_data[7:0])} | // 掩码：&32'h000000FF
 								{32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b01}} & {{24{Read_data[15]}}, (Read_data[15:8])} | 
 								{32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b10}} & {{24{Read_data[23]}}, (Read_data[23:16])} | 
@@ -440,11 +455,11 @@ module custom_cpu(
 								{32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b10}} & {RF_rdata2[31:16], (Read_data[31:16])} | 
 								{32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b01}} & {RF_rdata2[31:24], (Read_data[31:8])} | 
 								{32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b00}} & Read_data;// 对read_data进行处理
-		end
-	end
+	// 	end
+	// end
 
-	always @(*) begin
-		if (state == ST && Mem_Req_Ready) begin
+	// always @(*) begin
+	// 	if (state == `ST && Mem_Req_Ready) begin
 			assign Write_strb = {32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & 4'b0001 | // sb
 								{32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b01}} & 4'b0010 | 
 								{32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b10}} & 4'b0100 | 
@@ -476,7 +491,7 @@ module custom_cpu(
 								{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b10}} & {RF_rdata2[15:0], 16'h0000} | 
 								{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b01}} & {RF_rdata2[23:0], 8'h00} | 
 								{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b00}} & RF_rdata2;// Write_data Generating
-		end
-	end
+	// 	end
+	// end
 
 endmodule
