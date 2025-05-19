@@ -83,7 +83,8 @@ int main() {
       //   `msec' is intended indicate the time (or cycle),
       //   you can ignore according to your performance counters semantics.
       // int cycle_cnt = res.msec;
-      printk("cycle count: %d\n", msec);
+      printk("Performance Counter:\n");
+      printk("cycle count: %u\n", (unsigned)msec);
 
     }
   }

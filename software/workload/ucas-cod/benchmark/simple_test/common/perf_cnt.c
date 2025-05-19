@@ -1,10 +1,12 @@
 #include "perf_cnt.h"
 
+volatile unsigned long * const Cycle_count = (void *)cpu_perf_cnt_0;
+
 unsigned long _uptime() {
   // TODO [COD]
   //   You can use this function to access performance counter related with time or cycle.
 
-  return *((volatile unsigned long *)cpu_perf_cnt_0);
+  return (*Cycle_count);
 }
 
 void bench_prepare(Result *res) {
