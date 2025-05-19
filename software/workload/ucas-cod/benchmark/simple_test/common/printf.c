@@ -250,8 +250,8 @@ int
 puts(const char *s)
 {
 	//TODO: Add your driver code here 
-	volatile unsigned long *status_reg = (unsigned long *)(uart + UART_STATUS);
-    volatile char  *tx_reg  = (char*)(uart + UART_TX_FIFO);
+	volatile unsigned int *status_reg = (unsigned int*)(uart + UART_STATUS);
+    volatile unsigned int  *tx_reg  = (unsigned int*)(uart + UART_TX_FIFO);
 
 	int count = 0;
 

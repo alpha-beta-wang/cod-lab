@@ -63,10 +63,11 @@ int main() {
     if (msg != NULL) {
       printk("Ignored %s\n", msg);
     } else {
+      Result res;
       unsigned long msec = ULONG_MAX;
       int succ = 1;
       for (int i = 0; i < REPEAT; i ++) {
-        Result res;
+        // Result res;
         run_once(bench, &res);
         printk(res.pass ? "*" : "X");
         succ &= res.pass;
@@ -85,6 +86,7 @@ int main() {
       // int cycle_cnt = res.msec;
       printk("Performance Counter:\n");
       printk("cycle count: %u\n", (unsigned)msec);
+      printk("instruction count: %u\n", (unsigned)res.instr_cnt);
 
     }
   }
