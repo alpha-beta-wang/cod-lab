@@ -455,7 +455,7 @@ module custom_cpu(
 	
 	always @(*) begin
 	    if (state == `RDW && Read_data_Valid) begin	
-			assign Read_data_rf = {32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & {{24{Read_data[7]}}, (Read_data[7:0])} | // 掩码：&32'h000000FF
+			Read_data_rf = {32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & {{24{Read_data[7]}}, (Read_data[7:0])} | // 掩码：&32'h000000FF
 								{32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b01}} & {{24{Read_data[15]}}, (Read_data[15:8])} | 
 								{32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b10}} & {{24{Read_data[23]}}, (Read_data[23:16])} | 
 								{32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b11}} & {{24{Read_data[31]}}, (Read_data[31:24])} | 
