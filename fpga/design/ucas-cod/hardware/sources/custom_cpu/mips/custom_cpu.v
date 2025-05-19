@@ -297,7 +297,7 @@ module custom_cpu(
 					{4{(opcode[5:3] == `ITypeCal)}} & `Ical | {4{(opcode[5] == `ITypeMemR)}} & `ImemR | {4{(opcode[5:3] == `ITypeMemW)}} & `ImemW;// opType Decode 并行产生控制信号
 
 	// RF control
-	wire [31:0] Read_data_rf;// 用于ImemR指令的读数据，是对Read_data的处理结果
+	reg [31:0] Read_data_rf;// 用于ImemR指令的读数据，是对Read_data的处理结果
 
 	assign RF_raddr1 = {5{opType == `Ralu}} & rs | {5{(opType == `Rsft) && (funct[5:2] == 4'b0001)}} & rs |
 						{5{opType == `Rjmp}} & rs | {5{opType == `Rmov}} & rs | {5{opType == `REGIMM}} & rs |
@@ -309,7 +309,7 @@ module custom_cpu(
 	wire [31:0] aluResult;// alu运算结果
 	wire [31:0] shiftResult;// shifter运算结果
 	reg [31:0] PCNext;// PC+4
-	wire [31:0] PCRt;// PC+8
+	reg [31:0] PCRt;// PC+8
 	
 	assign RF_wen = (state == `WB && opType == `Ralu) | (state == `WB && opType == `Rsft) | (state == `WB && opType == `Rmov && funct[1:0] == 2'b10 && RF_rdata2 == 0) | 
 					(state == `WB && opType == `Rmov && funct[1:0] == 2'b11 && RF_rdata2 != 0) | (state == `WB && opType == `Rjmp && funct[0] == 1'b1) |
@@ -382,6 +382,20 @@ module custom_cpu(
 		.Result(aluResult)
 	);// alu module
 
+	// reg aluZeroReg;
+	// always @(*) begin
+	// 	if (state == `ID) begin
+	// 		aluZeroReg = aluZero;
+	// 	end
+	// end
+
+	// reg [31:0] aluResultReg;
+	// always @(*) begin
+	// 	if (state == `ID) begin
+	// 		aluResultReg = aluResult;
+	// 	end
+	// end
+
 	// PC Logic
 	// wire [31:0] PCNext;
 	wire [31:0] PCOffset;// PC的偏移量
@@ -389,10 +403,17 @@ module custom_cpu(
 	always @(*) begin
 		if (state == `ID) begin
 			PCNext = aluResult;
+			// PCRt = PC + 8;
+		end
+	end
+
+	always @(*) begin
+		if (state == `IF) begin
+			PCRt = PC + 8;
 		end
 	end
 	// assign PCNext = PC + 4;
-	assign PCRt = PC + 8;
+	// assign PCRt = PC + 8;
 	
 	wire [31:0] immeExShift;
 	shifter shifterPC(
@@ -419,7 +440,7 @@ module custom_cpu(
 			PC_reg <= (opType == `Rjmp && state == `EX) ? RF_rdata1 : 
 					  (opType == `J && state == `EX) ? {PC[31:28], Instr_index[25:0], 2'b00} : 
 					  (opType == `Ibranch && state == `EX) ? PCNext + PCOffset :
-					  (state == `ID) ? PCNext + PCOffset :
+					  (opType != `Rjmp && opType != `J && opType != `Ibranch && state == `ID) ? PCNext + PCOffset :
 					  PC;
 		end
 	end
@@ -432,8 +453,8 @@ module custom_cpu(
 	
 	assign Address = {32{opType == `ImemR}} & aluResult | (({32{opType == `ImemW}} & aluResult) & 32'hFFFFFFFC); 
 	
-	// always @(*) begin
-	//     if (state == `RDW && Mem_Req_Ready && Read_data_Valid) begin	
+	always @(*) begin
+	    if (state == `RDW && Read_data_Valid) begin	
 			assign Read_data_rf = {32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & {{24{Read_data[7]}}, (Read_data[7:0])} | // 掩码：&32'h000000FF
 								{32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b01}} & {{24{Read_data[15]}}, (Read_data[15:8])} | 
 								{32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b10}} & {{24{Read_data[23]}}, (Read_data[23:16])} | 
@@ -455,8 +476,8 @@ module custom_cpu(
 								{32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b10}} & {RF_rdata2[31:16], (Read_data[31:16])} | 
 								{32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b01}} & {RF_rdata2[31:24], (Read_data[31:8])} | 
 								{32{opType == `ImemR && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b00}} & Read_data;// 对read_data进行处理
-	// 	end
-	// end
+		end
+	end
 
 	// always @(*) begin
 	// 	if (state == `ST && Mem_Req_Ready) begin
