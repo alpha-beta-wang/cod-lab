@@ -249,24 +249,15 @@ extern int putchar(int c);
 int
 puts(const char *s)
 {
-	//TODO: Add your driver code here 
-	volatile unsigned int *status_reg = (unsigned int*)(uart + UART_STATUS);
-    volatile unsigned int  *tx_reg  = (unsigned int*)(uart + UART_TX_FIFO);
-
-	int count = 0;
-
-	// if (s == NULL)
-    // 	return 0;
-
-    while (*s) {
-        // 等待 FIFO 有空位
-		while (*status_reg & UART_TX_FIFO_FULL)
-			;
-
-    	*tx_reg = *s++;  // 发送字符
-        count++;
-    }
-	return count;
+	//TODO: Add your driver code here
+	int i; 
+	for(i=0;s[i] != '\0';i++){
+		while((*(volatile unsigned int*)((char*)uart+UART_STATUS)) & UART_TX_FIFO_FULL)
+		  ;
+		volatile unsigned int* uart_tx_fifo_write = (volatile unsigned int*)((char*)uart + UART_TX_FIFO);
+		*uart_tx_fifo_write = s[i];
+	};
+	return i;
 }
 
 int

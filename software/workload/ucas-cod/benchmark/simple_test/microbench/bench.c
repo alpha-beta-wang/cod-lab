@@ -63,15 +63,24 @@ int main() {
     if (msg != NULL) {
       printk("Ignored %s\n", msg);
     } else {
-      Result res;
       unsigned long msec = ULONG_MAX;
+      // unsigned long inst = ULONG_MAX;
+      // unsigned long visit= ULONG_MAX;
+      // unsigned long delay= ULONG_MAX;
+      // unsigned long jump = ULONG_MAX;
+      // unsigned long nop  = ULONG_MAX;
       int succ = 1;
       for (int i = 0; i < REPEAT; i ++) {
-        // Result res;
+        Result res;
         run_once(bench, &res);
         printk(res.pass ? "*" : "X");
         succ &= res.pass;
         if (res.msec < msec) msec = res.msec;
+        // if (res.inst < inst) inst = res.inst;
+        // if (res.visit< visit)visit= res.visit;
+        // if (res.delay< delay)delay= res.delay;
+        // if (res.jump < jump) jump = res.jump;
+        // if (res.nop  < nop)  nop  = res.nop;
       }
 
       if (succ) printk(" Passed.\n");
@@ -83,11 +92,6 @@ int main() {
       //   A benchmark is finished here, you can use printk to output some informantion.
       //   `msec' is intended indicate the time (or cycle),
       //   you can ignore according to your performance counters semantics.
-      // int cycle_cnt = res.msec;
-      printk("Performance Counter:\n");
-      printk("cycle count: %u\n", (unsigned)msec);
-      printk("instruction count: %u\n", (unsigned)res.instr_cnt);
-
     }
   }
 
