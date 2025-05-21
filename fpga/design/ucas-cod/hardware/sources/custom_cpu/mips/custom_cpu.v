@@ -274,9 +274,8 @@ module custom_cpu(
 
 
 	// Instruction Decoding
-	always @(*) begin
-		if (Inst_Valid && Inst_Ready) IR = Instruction;
-		// else IR = IR;  // 此处应用latch?
+	always @(posedge clk) begin
+		if (Inst_Valid && Inst_Ready) IR <= Instruction;
 	end
 
 	wire [3:0] opType;// 存储指令类型
@@ -349,26 +348,26 @@ module custom_cpu(
 	);// shifter module
 
 	// Alu Control
-	wire [2:0] aluop = {3{state == `ID}} & `ALUopADD | 
-						 {3{state != `ID && opType == `Ralu && funct[3:2] == 2'b00}} & {funct[1], 2'b10} |
-						 {3{state != `ID && opType == `Ralu && funct[3:2] == 2'b01}} & {funct[1], 1'b0, funct[0]} |
-						 {3{state != `ID && opType == `Ralu && funct[3:2] == 2'b10}} & {~funct[0], 2'b11} | 
-						 {3{state != `ID && opType == `REGIMM}} & `ALUopSLT | 
-						 {3{state != `ID && opType == `Ibranch && opcode[1] == 1'b0}} & `ALUopSUB | 
-						 {3{state != `ID && opType == `Ibranch && opcode[1] == 1'b1}} & `ALUopSUB | 
-						 {3{state != `ID && opType == `Ical && opcode[2:1] == 2'b00}} & {opcode[1], 2'b10} |
-						 {3{state != `ID && opType == `Ical && opcode[2] == 1'b1}} & {opcode[1], 1'b0, opcode[0]} |
-						 {3{state != `ID && opType == `Ical && opcode[2:1] == 2'b01}} & {~opcode[0], 2'b11} |
-						 {3{state != `ID && opType == `ImemR}} & `ALUopADD | {3{opType == `ImemW}} & `ALUopADD;// aluop Generating
+	wire [2:0] aluop = {3{state == `IW}} & `ALUopADD | 
+						 {3{state != `IW && opType == `Ralu && funct[3:2] == 2'b00}} & {funct[1], 2'b10} |
+						 {3{state != `IW && opType == `Ralu && funct[3:2] == 2'b01}} & {funct[1], 1'b0, funct[0]} |
+						 {3{state != `IW && opType == `Ralu && funct[3:2] == 2'b10}} & {~funct[0], 2'b11} | 
+						 {3{state != `IW && opType == `REGIMM}} & `ALUopSLT | 
+						 {3{state != `IW && opType == `Ibranch && opcode[1] == 1'b0}} & `ALUopSUB | 
+						 {3{state != `IW && opType == `Ibranch && opcode[1] == 1'b1}} & `ALUopSUB | 
+						 {3{state != `IW && opType == `Ical && opcode[2:1] == 2'b00}} & {opcode[1], 2'b10} |
+						 {3{state != `IW && opType == `Ical && opcode[2] == 1'b1}} & {opcode[1], 1'b0, opcode[0]} |
+						 {3{state != `IW && opType == `Ical && opcode[2:1] == 2'b01}} & {~opcode[0], 2'b11} |
+						 {3{state != `IW && opType == `ImemR}} & `ALUopADD | {3{opType == `ImemW}} & `ALUopADD;// aluop Generating
 	
-	wire [31:0] aluNum1 = (state == `ID)? PC_reg : RF_rdata1;// alu操作数1
+	wire [31:0] aluNum1 = (state == `IW)? PC_reg : RF_rdata1;// alu操作数1
 
-	wire [31:0] aluNum2 = {32{state == `ID}} & 32'h00000004 | 
-						  {32{state != `ID && opType == `Ical}} & immeExtend |
-						  {32{state != `ID && opType == `Ralu}} & RF_rdata2 | 
-						  {32{state != `ID && opType == `Ibranch && opcode[1] == 1'b0}} & RF_rdata2 | 
-						  {32{state != `ID && opType == `ImemR}} & immeExtend | 
-						  {32{state != `ID && opType == `ImemW}} & immeExtend;// alusrc  操作数2根据指令类型来源于操作数或寄存器；由于是并行操作，需要与0比较的跳转分支指令此处自动赋0，无需额外写出
+	wire [31:0] aluNum2 = {32{state == `IW}} & 32'h00000004 | 
+						  {32{state != `IW && opType == `Ical}} & immeExtend |
+						  {32{state != `IW && opType == `Ralu}} & RF_rdata2 | 
+						  {32{state != `IW && opType == `Ibranch && opcode[1] == 1'b0}} & RF_rdata2 | 
+						  {32{state != `IW && opType == `ImemR}} & immeExtend | 
+						  {32{state != `IW && opType == `ImemW}} & immeExtend;// alusrc  操作数2根据指令类型来源于操作数或寄存器；由于是并行操作，需要与0比较的跳转分支指令此处自动赋0，无需额外写出
 
 	// wire [31:0] aluResult;
 	wire aluzero;
@@ -401,7 +400,7 @@ module custom_cpu(
 	wire [31:0] PCOffset;// PC的偏移量
 
 	always @(posedge clk) begin
-		if (state == `ID) begin
+		if (state == `IW) begin
 			PCNext <= aluResult;
 			// PCRt = PC + 8;
 		end
@@ -454,10 +453,10 @@ module custom_cpu(
 	
 	assign Address = {32{opType == `ImemR}} & aluResult | (({32{opType == `ImemW}} & aluResult) & 32'hFFFFFFFC); 
 	
-	always @(*) begin
-		Read_data_rf = 32'b0;
+	always @(posedge clk) begin
+		// Read_data_rf = 32'b0;
 	    if (state == `RDW && Read_data_Valid) begin	
-			Read_data_rf = {32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & {{24{Read_data[7]}}, (Read_data[7:0])} | // 掩码：&32'h000000FF
+			Read_data_rf <= {32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & {{24{Read_data[7]}}, (Read_data[7:0])} | // 掩码：&32'h000000FF
 								{32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b01}} & {{24{Read_data[15]}}, (Read_data[15:8])} | 
 								{32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b10}} & {{24{Read_data[23]}}, (Read_data[23:16])} | 
 								{32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b11}} & {{24{Read_data[31]}}, (Read_data[31:24])} | 
