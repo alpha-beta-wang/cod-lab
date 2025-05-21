@@ -400,20 +400,20 @@ module custom_cpu(
 	// wire [31:0] PCNext;
 	wire [31:0] PCOffset;// PC的偏移量
 
-	always @(*) begin
+	always @(posedge clk) begin
 		if (state == `ID) begin
-			PCNext = aluResult;
+			PCNext <= aluResult;
 			// PCRt = PC + 8;
 		end
 	end
 
-	always @(*) begin
+	always @(posedge clk) begin
 		if (state == `IF) begin
-			PCRt = PC + 8;
+			PCRt <= PC + 8;
 		end
 	end
 	// assign PCNext = PC + 4;
-	// assign PCRt = PC + 8;
+	// assign PCRt = (state == `IF)? PC + 8;
 	
 	wire [31:0] immeExShift;
 	shifter shifterPC(
