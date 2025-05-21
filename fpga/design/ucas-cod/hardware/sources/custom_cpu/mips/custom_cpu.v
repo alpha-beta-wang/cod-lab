@@ -353,7 +353,7 @@ module custom_cpu(
 						 {3{state != `ID && opType == `Ralu && funct[3:2] == 2'b00}} & {funct[1], 2'b10} |
 						 {3{state != `ID && opType == `Ralu && funct[3:2] == 2'b01}} & {funct[1], 1'b0, funct[0]} |
 						 {3{state != `ID && opType == `Ralu && funct[3:2] == 2'b10}} & {~funct[0], 2'b11} | 
-						 {3{state != `ID && opType == `REGIMM}} & `ALUopSLTU | 
+						 {3{state != `ID && opType == `REGIMM}} & `ALUopSLT | 
 						 {3{state != `ID && opType == `Ibranch && opcode[1] == 1'b0}} & `ALUopSUB | 
 						 {3{state != `ID && opType == `Ibranch && opcode[1] == 1'b1}} & `ALUopSUB | 
 						 {3{state != `ID && opType == `Ical && opcode[2:1] == 2'b00}} & {opcode[1], 2'b10} |
@@ -424,7 +424,7 @@ module custom_cpu(
 	);// Sign Extend Shift(for PC)
 
 	assign PCOffset = {32{state == `EX && opType == `REGIMM && REG[0] == 1'b0 && aluZero == 0}} & immeExShift | 
-					 {32{state == `EX && opType == `REGIMM && REG[0] == 1'b1 && aluZero == 0}} & immeExShift |
+					 {32{state == `EX && opType == `REGIMM && REG[0] == 1'b1 && aluZero == 1}} & immeExShift |
 					//  {32{opType == `J}} & {PC[31:28], Instr_index[25:0], 2'b00} | 
 					 {32{state == `EX && opType == `Ibranch && opcode[1:0] == 2'b00 && aluZero == 1}} & immeExShift | 
 					 {32{state == `EX && opType == `Ibranch && opcode[1:0] == 2'b01 && aluZero == 0}} & immeExShift | 
@@ -440,6 +440,7 @@ module custom_cpu(
 			PC_reg <= (opType == `Rjmp && state == `EX) ? RF_rdata1 : 
 					  (opType == `J && state == `EX) ? {PC[31:28], Instr_index[25:0], 2'b00} : 
 					  (opType == `Ibranch && state == `EX) ? PCNext + PCOffset :
+					  (opType == `REGIMM && state == `EX) ? PCNext + PCOffset :
 					  (opType != `Rjmp && opType != `J && opType != `Ibranch && state == `ID) ? PCNext + PCOffset :
 					  PC;
 		end
