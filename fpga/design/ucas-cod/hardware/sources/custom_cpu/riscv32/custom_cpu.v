@@ -322,7 +322,7 @@ module custom_cpu(
 		opType[`U] = (opcode == 7'b0110111) || (opcode == 7'b0010111);
 		opType[`J] = (opcode == 7'b1101111);
 	end
-	
+
 	// imme generating
 	always @(*) begin
 		case (opType)
@@ -350,7 +350,7 @@ module custom_cpu(
 	reg [31:0] PCRt;// PC+8
 
 	assign RF_wen = (state == `WB && opType[`R]) | (state == `WB && opType[`Ical]) | (state == `WB && opType[`Iload]) | 
-					(state == `WB && opType[`U]) | (state == `WB && opType[`J]);// RF_wen Generating
+					(state == `WB && opType[`U]) | (state == `WB && opType[`J]) | (state == `WB && opType[`Ijmp]);// RF_wen Generating
 	assign RF_waddr = {5{opType[`R]}} & rd | {5{opType[`Ical]}} & rd | {5{opType[`U]}} & rd | {5{opType[`J]}} & rd | 
 					  {5{opType[`Ijmp]}} & rd | {5{opType[`Iload]}} & rd;// RF_waddr Generating
 	assign RF_wdata = {32{opType[`R] && funct3 != 3'b001 && funct3 != 3'b101}} & aluResult | 
@@ -450,14 +450,14 @@ module custom_cpu(
 	// assign PCNext = PC + 4;
 	// assign PCRt = (state == `IF)? PC + 8;
 
-	assign PCOffset = {32{state == `EX && opType[`B] && funct3 == 3'b000 && aluZero == 1}} ? imm : 
-					  {32{state == `EX && opType[`B] && funct3 == 3'b001 && aluZero == 0}} ? imm : 
-					  {32{state == `EX && opType[`B] && funct3 == 3'b100 && aluZero == 0}} ? imm : 
-					  {32{state == `EX && opType[`B] && funct3 == 3'b101 && aluZero == 1}} ? imm : 
-					  {32{state == `EX && opType[`B] && funct3 == 3'b110 && aluZero == 0}} ? imm : 
-					  {32{state == `EX && opType[`B] && funct3 == 3'b111 && aluZero == 1}} ? imm : 
-					  {32{state == `EX && opType[`J]}} ? imm : 
-					  {32{state == `EX && opType[`Ijmp]}} ? (aluResult & 32'hFFFFFFFE) : 
+	assign PCOffset = (state == `EX && opType[`B] && funct3 == 3'b000 && aluZero == 1) ? imm : 
+					  (state == `EX && opType[`B] && funct3 == 3'b001 && aluZero == 0)? imm : 
+					  (state == `EX && opType[`B] && funct3 == 3'b100 && aluZero == 0) ? imm : 
+					  (state == `EX && opType[`B] && funct3 == 3'b101 && aluZero == 1) ? imm : 
+					  (state == `EX && opType[`B] && funct3 == 3'b110 && aluZero == 0) ? imm : 
+					  (state == `EX && opType[`B] && funct3 == 3'b111 && aluZero == 1) ? imm : 
+					  (state == `EX && opType[`J]) ? imm : 
+					  (state == `EX && opType[`Ijmp]) ? (aluResult & 32'hFFFFFFFE) : 
 					  32'h00000004;// PC偏移量生成
 
 	reg [31:0] PC_reg;// PC寄存器，接收非阻塞赋值结果
@@ -501,13 +501,13 @@ module custom_cpu(
 
 	// always @(*) begin
 	// 	if (state == `ST && Mem_Req_Ready) begin
-			assign Write_strb = {32{opType[`S] && funct3 == 3'b000 && aluResult[1:0] == 2'b00}} & 4'b0001 | // sb
-								{32{opType[`S] && funct3 == 3'b000 && aluResult[1:0] == 2'b01}} & 4'b0010 | 
-								{32{opType[`S] && funct3 == 3'b000 && aluResult[1:0] == 2'b10}} & 4'b0100 | 
-								{32{opType[`S] && funct3 == 3'b000 && aluResult[1:0] == 2'b11}} & 4'b1000 | 
-								{32{opType[`S] && funct3 == 3'b001 && aluResult[1:0] == 2'b00}} & 4'b0011 | // sh
-								{32{opType[`S] && funct3 == 3'b001 && aluResult[1:0] == 2'b10}} & 4'b1100 | 
-								{32{opType[`S] && funct3 == 3'b010}} & 4'b1111;// sw
+			assign Write_strb = {4{opType[`S] && funct3 == 3'b000 && aluResult[1:0] == 2'b00}} & 4'b0001 | // sb
+								{4{opType[`S] && funct3 == 3'b000 && aluResult[1:0] == 2'b01}} & 4'b0010 | 
+								{4{opType[`S] && funct3 == 3'b000 && aluResult[1:0] == 2'b10}} & 4'b0100 | 
+								{4{opType[`S] && funct3 == 3'b000 && aluResult[1:0] == 2'b11}} & 4'b1000 | 
+								{4{opType[`S] && funct3 == 3'b001 && aluResult[1:0] == 2'b00}} & 4'b0011 | // sh
+								{4{opType[`S] && funct3 == 3'b001 && aluResult[1:0] == 2'b10}} & 4'b1100 | 
+								{4{opType[`S] && funct3 == 3'b010}} & 4'b1111;// sw
 			
 			assign Write_data = {32{opType[`S] && funct3 == 3'b000 && aluResult[1:0] == 2'b00}} & {24'h000000, RF_rdata2[7:0]} | // sb
 								{32{opType[`S] && funct3 == 3'b000 && aluResult[1:0] == 2'b01}} & {16'h0000, RF_rdata2[7:0], 8'h00} | 
