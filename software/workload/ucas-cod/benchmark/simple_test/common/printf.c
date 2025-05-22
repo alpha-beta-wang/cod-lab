@@ -250,12 +250,13 @@ int
 puts(const char *s)
 {
 	//TODO: Add your driver code here
+    volatile unsigned int* status_reg =(volatile unsigned int*)((char*)uart+UART_STATUS);
+	volatile unsigned int* tx_reg = (volatile unsigned int*)((char*)uart + UART_TX_FIFO);
 	int i; 
-	for(i=0;s[i] != '\0';i++){
-		while((*(volatile unsigned int*)((char*)uart+UART_STATUS)) & UART_TX_FIFO_FULL)
+	for(i = 0; s[i] != '\0'; i++){
+		while((*status_reg) & UART_TX_FIFO_FULL)
 		  ;
-		volatile unsigned int* uart_tx_fifo_write = (volatile unsigned int*)((char*)uart + UART_TX_FIFO);
-		*uart_tx_fifo_write = s[i];
+		*tx_reg = s[i];
 	};
 	return i;
 }

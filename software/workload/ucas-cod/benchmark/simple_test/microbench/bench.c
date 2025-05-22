@@ -64,11 +64,10 @@ int main() {
       printk("Ignored %s\n", msg);
     } else {
       unsigned long msec = ULONG_MAX;
-      // unsigned long inst = ULONG_MAX;
-      // unsigned long visit= ULONG_MAX;
-      // unsigned long delay= ULONG_MAX;
-      // unsigned long jump = ULONG_MAX;
-      // unsigned long nop  = ULONG_MAX;
+      unsigned long inst = ULONG_MAX;
+      unsigned long j = ULONG_MAX;
+      unsigned long mem = ULONG_MAX;
+      unsigned long branch = ULONG_MAX;
       int succ = 1;
       for (int i = 0; i < REPEAT; i ++) {
         Result res;
@@ -76,11 +75,10 @@ int main() {
         printk(res.pass ? "*" : "X");
         succ &= res.pass;
         if (res.msec < msec) msec = res.msec;
-        // if (res.inst < inst) inst = res.inst;
-        // if (res.visit< visit)visit= res.visit;
-        // if (res.delay< delay)delay= res.delay;
-        // if (res.jump < jump) jump = res.jump;
-        // if (res.nop  < nop)  nop  = res.nop;
+        if (res.inst < inst) inst = res.inst;
+        if (res.j< j) j = res.j;
+        if (res.mem< mem) mem= res.mem;
+        if (res.branch < branch) branch = res.branch;
       }
 
       if (succ) printk(" Passed.\n");
