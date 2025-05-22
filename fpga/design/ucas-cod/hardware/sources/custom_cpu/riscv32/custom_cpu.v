@@ -312,15 +312,17 @@ module custom_cpu(
 	reg [31:0] imm;
 
 	// instruction type decoding
-	assign opType[`R] = (opcode == 7'b0110011);
-	assign opType[`Ical] = (opcode == 7'b0010011);
-	assign opType[`Iload] = (opcode == 7'b0000011);
-	assign opType[`Ijmp] = (opcode == 7'b1100111);
-	assign opType[`S] = (opcode == 7'b0100011);
-	assign opType[`B] = (opcode == 7'b1100011);
-	assign opType[`U] = (opcode == 7'b0110111) || (opcode == 7'b0010111);
-	assign opType[`J] = (opcode == 7'b1101111);
-
+	always @(*) begin
+		opType[`R] = (opcode == 7'b0110011);
+		opType[`Ical] = (opcode == 7'b0010011);
+		opType[`Iload] = (opcode == 7'b0000011);
+		opType[`Ijmp] = (opcode == 7'b1100111);
+		opType[`S] = (opcode == 7'b0100011);
+		opType[`B] = (opcode == 7'b1100011);
+		opType[`U] = (opcode == 7'b0110111) || (opcode == 7'b0010111);
+		opType[`J] = (opcode == 7'b1101111);
+	end
+	
 	// imme generating
 	always @(*) begin
 		case (opType)
