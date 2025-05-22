@@ -522,21 +522,21 @@ module custom_cpu(
 
 	// always @(*) begin
 	// 	if (state == `ST && Mem_Req_Ready) begin
-			assign Write_strb = {32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & 4'b0001 | // sb
-								{32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b01}} & 4'b0010 | 
-								{32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b10}} & 4'b0100 | 
-								{32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b11}} & 4'b1000 | 
-								{32{opType == `ImemW && opcode[2:0] == 3'b001 && aluResult[1:0] == 2'b00}} & 4'b0011 | // sh
-								{32{opType == `ImemW && opcode[2:0] == 3'b001 && aluResult[1:0] == 2'b10}} & 4'b1100 | 
-								{32{opType == `ImemW && opcode[2:0] == 3'b011}} & 4'b1111 | // sw
-								{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b11}} & 4'b1111 | // swl
-								{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b10}} & 4'b0111 | 
-								{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b01}} & 4'b0011 | 
-								{32{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b00}} & 4'b0001 | 
-								{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b11}} & 4'b1000 | // swr
-								{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b10}} & 4'b1100 | 
-								{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b01}} & 4'b1110 | 
-								{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b00}} & 4'b1111;// Write_strb Generating
+			assign Write_strb = {4{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & 4'b0001 | // sb
+								{4{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b01}} & 4'b0010 | 
+								{4{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b10}} & 4'b0100 | 
+								{4{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b11}} & 4'b1000 | 
+								{4{opType == `ImemW && opcode[2:0] == 3'b001 && aluResult[1:0] == 2'b00}} & 4'b0011 | // sh
+								{4{opType == `ImemW && opcode[2:0] == 3'b001 && aluResult[1:0] == 2'b10}} & 4'b1100 | 
+								{4{opType == `ImemW && opcode[2:0] == 3'b011}} & 4'b1111 | // sw
+								{4{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b11}} & 4'b1111 | // swl
+								{4{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b10}} & 4'b0111 | 
+								{4{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b01}} & 4'b0011 | 
+								{4{opType == `ImemW && opcode[2:0] == 3'b010 && aluResult[1:0] == 2'b00}} & 4'b0001 | 
+								{4{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b11}} & 4'b1000 | // swr
+								{4{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b10}} & 4'b1100 | 
+								{4{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b01}} & 4'b1110 | 
+								{4{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b00}} & 4'b1111;// Write_strb Generating
 			
 			assign Write_data = {32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & {24'h000000, RF_rdata2[7:0]} | // sb
 								{32{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b01}} & {16'h0000, RF_rdata2[7:0], 8'h00} | 
