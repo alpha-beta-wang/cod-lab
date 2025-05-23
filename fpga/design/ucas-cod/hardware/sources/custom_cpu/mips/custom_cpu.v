@@ -16,7 +16,7 @@ module custom_cpu(
 
 	//Memory request channel
 	output [31:0] Address,
-	output reg       MemWrite,
+	output       MemWrite,
 	output [31:0] Write_data,
 	output [ 3:0] Write_strb,
 	output       MemRead,
@@ -129,7 +129,77 @@ module custom_cpu(
 	reg [8:0] state; 
 	reg [8:0] next_state;
 
-	// perfoemance counter
+
+	// valid & ready signal
+	// always @(*) begin
+	// 	case (state)
+	// 		`INIT: begin
+	// 			Inst_Req_Valid = 1'b0;
+	// 			Inst_Ready = 1'b1;
+	// 			Read_data_Ready = 1'b1;
+	// 			MemWrite = 1'b0;
+	// 			MemRead = 1'b0;
+	// 		end
+	// 		`IF: begin
+	// 			Inst_Req_Valid = 1'b1;
+	// 			Inst_Ready = 1'b0;
+	// 			Read_data_Ready = 1'b0;
+	// 			MemWrite = 1'b0;
+	// 			MemRead = 1'b0;
+	// 		end
+	// 		`IW: begin
+	// 			Inst_Req_Valid = 1'b0;
+	// 			Inst_Ready = 1'b1;
+	// 		end
+	// 		`ID: begin
+	// 			Inst_Req_Valid = 1'b0;
+	// 			Inst_Ready = 1'b0;
+	// 		end
+	// 		`LD: begin
+	// 			MemRead = 1'b1;
+	// 		end
+	// 		`RDW: begin
+	// 			Read_data_Ready = 1'b1;
+	// 			MemRead = 1'b0;
+	// 		end
+	// 		`ST: begin
+	// 			MemWrite = 1'b1;
+	// 			// MemRead = 1'b0;
+	// 		end
+	// 		default: begin
+	// 			Inst_Req_Valid = 1'b0;
+	// 			Inst_Ready = 1'b0;
+	// 			Read_data_Ready = 1'b0;
+	// 			MemWrite = 1'b0;
+	// 			MemRead = 1'b0;
+	// 		end
+	// 	endcase
+	// end
+
+
+	// Instruction Decoding
+	always @(posedge clk) begin
+		if (Inst_Valid && Inst_Ready) IR <= Instruction;
+	end
+
+	wire [3:0] opType;// 存储指令类型
+
+	wire [5:0] opcode = IR[31:26];
+	wire [4:0] rs = IR[25:21];
+	wire [4:0] rt = IR[20:16];
+	wire [4:0] rd = IR[15:11];
+	wire [4:0] REG = IR[20:16];
+	wire [25:0] Instr_index = IR[25:0];
+	wire [4:0] shamt = IR[10:6];
+	wire [5:0] funct = IR[5:0];
+	wire [15:0] imme = IR[15:0];// Instruction Cut
+
+	assign opType = {4{(opcode == `RType) && (funct[5] == 1'b1)}} & `Ralu | {4{(opcode == `RType) && (funct[5:3] == 3'b000)}} & `Rsft |
+					{4{(opcode == `RType) && ({funct[5:3], funct[1] }== 4'b0010)}} & `Rjmp | {4{(opcode == `RType) && ({funct[5:3], funct[1]} == 4'b0011)}} & `Rmov |
+					{4{(opcode == `REGIMMType)}} & `REGIMM | {4{(opcode[5:1] == `JType)}} & `J | {4{(opcode[5:2] == `ITypeBran)}} & `Ibranch | 
+					{4{(opcode[5:3] == `ITypeCal)}} & `Ical | {4{(opcode[5] == `ITypeMemR)}} & `ImemR | {4{(opcode[5:3] == `ITypeMemW)}} & `ImemW;// opType Decode 并行产生控制信号
+
+		// perfoemance counter
 	reg [31:0] cycle_cnt;
 	always @(posedge clk) begin
 		if (rst) begin
@@ -272,75 +342,6 @@ module custom_cpu(
 	assign Read_data_Ready = (state == `INIT) || (state == `RDW);
 	assign MemWrite = (state == `ST);
 	assign MemRead = (state == `LD);
-
-	// valid & ready signal
-	// always @(*) begin
-	// 	case (state)
-	// 		`INIT: begin
-	// 			Inst_Req_Valid = 1'b0;
-	// 			Inst_Ready = 1'b1;
-	// 			Read_data_Ready = 1'b1;
-	// 			MemWrite = 1'b0;
-	// 			MemRead = 1'b0;
-	// 		end
-	// 		`IF: begin
-	// 			Inst_Req_Valid = 1'b1;
-	// 			Inst_Ready = 1'b0;
-	// 			Read_data_Ready = 1'b0;
-	// 			MemWrite = 1'b0;
-	// 			MemRead = 1'b0;
-	// 		end
-	// 		`IW: begin
-	// 			Inst_Req_Valid = 1'b0;
-	// 			Inst_Ready = 1'b1;
-	// 		end
-	// 		`ID: begin
-	// 			Inst_Req_Valid = 1'b0;
-	// 			Inst_Ready = 1'b0;
-	// 		end
-	// 		`LD: begin
-	// 			MemRead = 1'b1;
-	// 		end
-	// 		`RDW: begin
-	// 			Read_data_Ready = 1'b1;
-	// 			MemRead = 1'b0;
-	// 		end
-	// 		`ST: begin
-	// 			MemWrite = 1'b1;
-	// 			// MemRead = 1'b0;
-	// 		end
-	// 		default: begin
-	// 			Inst_Req_Valid = 1'b0;
-	// 			Inst_Ready = 1'b0;
-	// 			Read_data_Ready = 1'b0;
-	// 			MemWrite = 1'b0;
-	// 			MemRead = 1'b0;
-	// 		end
-	// 	endcase
-	// end
-
-
-	// Instruction Decoding
-	always @(posedge clk) begin
-		if (Inst_Valid && Inst_Ready) IR <= Instruction;
-	end
-
-	wire [3:0] opType;// 存储指令类型
-
-	wire [5:0] opcode = IR[31:26];
-	wire [4:0] rs = IR[25:21];
-	wire [4:0] rt = IR[20:16];
-	wire [4:0] rd = IR[15:11];
-	wire [4:0] REG = IR[20:16];
-	wire [25:0] Instr_index = IR[25:0];
-	wire [4:0] shamt = IR[10:6];
-	wire [5:0] funct = IR[5:0];
-	wire [15:0] imme = IR[15:0];// Instruction Cut
-
-	assign opType = {4{(opcode == `RType) && (funct[5] == 1'b1)}} & `Ralu | {4{(opcode == `RType) && (funct[5:3] == 3'b000)}} & `Rsft |
-					{4{(opcode == `RType) && ({funct[5:3], funct[1] }== 4'b0010)}} & `Rjmp | {4{(opcode == `RType) && ({funct[5:3], funct[1]} == 4'b0011)}} & `Rmov |
-					{4{(opcode == `REGIMMType)}} & `REGIMM | {4{(opcode[5:1] == `JType)}} & `J | {4{(opcode[5:2] == `ITypeBran)}} & `Ibranch | 
-					{4{(opcode[5:3] == `ITypeCal)}} & `Ical | {4{(opcode[5] == `ITypeMemR)}} & `ImemR | {4{(opcode[5:3] == `ITypeMemW)}} & `ImemW;// opType Decode 并行产生控制信号
 
 	// RF control
 	reg [31:0] Read_data_rf;// 用于ImemR指令的读数据，是对Read_data的处理结果
