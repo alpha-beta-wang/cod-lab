@@ -6,26 +6,26 @@ module custom_cpu(
 
 	//Instruction request channel
 	output [31:0] PC,
-	output reg       Inst_Req_Valid,
+	output       Inst_Req_Valid,
 	input         Inst_Req_Ready,
 
 	//Instruction response channel
 	input  [31:0] Instruction,
 	input         Inst_Valid,
-	output reg       Inst_Ready,
+	output       Inst_Ready,
 
 	//Memory request channel
 	output [31:0] Address,
-	output reg       MemWrite,
+	output       MemWrite,
 	output [31:0] Write_data,
 	output [ 3:0] Write_strb,
-	output reg       MemRead,
+	output       MemRead,
 	input         Mem_Req_Ready,
 
 	//Memory data response channel
 	input  [31:0] Read_data,
 	input         Read_data_Valid,
-	output reg       Read_data_Ready,
+	output       Read_data_Ready,
 
 	input         intr,
 
