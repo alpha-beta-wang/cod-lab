@@ -267,50 +267,57 @@ module custom_cpu(
 	end
 
 	// valid & ready signal
-	always @(*) begin
-		case (state)
-			`INIT: begin
-				Inst_Req_Valid = 1'b0;
-				Inst_Ready = 1'b1;
-				Read_data_Ready = 1'b1;
-				MemWrite = 1'b0;
-				MemRead = 1'b0;
-			end
-			`IF: begin
-				Inst_Req_Valid = 1'b1;
-				Inst_Ready = 1'b0;
-				Read_data_Ready = 1'b0;
-				MemWrite = 1'b0;
-				MemRead = 1'b0;
-			end
-			`IW: begin
-				Inst_Req_Valid = 1'b0;
-				Inst_Ready = 1'b1;
-			end
-			`ID: begin
-				Inst_Req_Valid = 1'b0;
-				Inst_Ready = 1'b0;
-			end
-			`LD: begin
-				MemRead = 1'b1;
-			end
-			`RDW: begin
-				Read_data_Ready = 1'b1;
-				MemRead = 1'b0;
-			end
-			`ST: begin
-				MemWrite = 1'b1;
-				// MemRead = 1'b0;
-			end
-			default: begin
-				Inst_Req_Valid = 1'b0;
-				Inst_Ready = 1'b0;
-				Read_data_Ready = 1'b0;
-				MemWrite = 1'b0;
-				MemRead = 1'b0;
-			end
-		endcase
-	end
+	assign Inst_Req_Valid = (state == `IF);
+	assign Inst_Ready = (state == `INIT) || (state == `IW);
+	assign Read_data_Ready = (state == `INIT) || (state == `RDW);
+	assign MemWrite = (state == `ST);
+	assign MemRead = (state == `LD);
+
+	// valid & ready signal
+	// always @(*) begin
+	// 	case (state)
+	// 		`INIT: begin
+	// 			Inst_Req_Valid = 1'b0;
+	// 			Inst_Ready = 1'b1;
+	// 			Read_data_Ready = 1'b1;
+	// 			MemWrite = 1'b0;
+	// 			MemRead = 1'b0;
+	// 		end
+	// 		`IF: begin
+	// 			Inst_Req_Valid = 1'b1;
+	// 			Inst_Ready = 1'b0;
+	// 			Read_data_Ready = 1'b0;
+	// 			MemWrite = 1'b0;
+	// 			MemRead = 1'b0;
+	// 		end
+	// 		`IW: begin
+	// 			Inst_Req_Valid = 1'b0;
+	// 			Inst_Ready = 1'b1;
+	// 		end
+	// 		`ID: begin
+	// 			Inst_Req_Valid = 1'b0;
+	// 			Inst_Ready = 1'b0;
+	// 		end
+	// 		`LD: begin
+	// 			MemRead = 1'b1;
+	// 		end
+	// 		`RDW: begin
+	// 			Read_data_Ready = 1'b1;
+	// 			MemRead = 1'b0;
+	// 		end
+	// 		`ST: begin
+	// 			MemWrite = 1'b1;
+	// 			// MemRead = 1'b0;
+	// 		end
+	// 		default: begin
+	// 			Inst_Req_Valid = 1'b0;
+	// 			Inst_Ready = 1'b0;
+	// 			Read_data_Ready = 1'b0;
+	// 			MemWrite = 1'b0;
+	// 			MemRead = 1'b0;
+	// 		end
+	// 	endcase
+	// end
 
 
 	// Instruction Decoding
