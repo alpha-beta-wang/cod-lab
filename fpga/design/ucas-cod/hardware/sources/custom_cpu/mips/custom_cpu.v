@@ -199,7 +199,7 @@ module custom_cpu(
 					{4{(opcode == `REGIMMType)}} & `REGIMM | {4{(opcode[5:1] == `JType)}} & `J | {4{(opcode[5:2] == `ITypeBran)}} & `Ibranch | 
 					{4{(opcode[5:3] == `ITypeCal)}} & `Ical | {4{(opcode[5] == `ITypeMemR)}} & `ImemR | {4{(opcode[5:3] == `ITypeMemW)}} & `ImemW;// opType Decode 并行产生控制信号
 
-		// perfoemance counter
+	// perfoemance counter
 	reg [31:0] cycle_cnt;
 	always @(posedge clk) begin
 		if (rst) begin
@@ -254,9 +254,6 @@ module custom_cpu(
 	always @(posedge clk) begin
 		if (rst) begin
 			state <= `INIT;
-			// Inst_Req_Valid = 1'b0;
-			// Inst_Ready = 1'b1;
-			// Read_data_Ready = 1'b1;
 		end else begin
 			state <= next_state;
 		end
@@ -285,12 +282,6 @@ module custom_cpu(
 				else next_state = `IF;
 			end
 			`EX: begin
-				// case (opType)
-				// 	`Ralu, `Rsft, `Rjmp, `Rmov, `Ical, `J: next_state = `WB;
-				// 	`REGIMM, `Ibranch: next_state = `IF;
-				// 	`ImemR: next_state = `LD;
-				// 	`ImemW: next_state = `ST;
-				// 	default: next_state = `IF;
 				// endcase
 				if (opType == `Ralu || opType == `Rsft || opType == `Rjmp || opType == `Rmov || opType == `Ical) begin
 					next_state = `WB;

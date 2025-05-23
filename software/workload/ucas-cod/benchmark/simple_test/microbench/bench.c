@@ -90,11 +90,11 @@ int main() {
       //   A benchmark is finished here, you can use printk to output some informantion.
       //   `msec' is intended indicate the time (or cycle),
       //   you can ignore according to your performance counters semantics.
-      printk("  msec: %lu\n", msec);
-      printk("  inst: %lu\n", inst);
-      printk("  j: %lu\n", j);
-      printk("  mem: %lu\n", mem);
-      printk("  branch: %lu\n", branch);
+      printk("  msec: %u\n", msec);
+      printk("  inst: %u\n", inst);
+      printk("  j: %u\n", j);
+      printk("  mem: %u\n", mem);
+      printk("  branch: %u\n", branch);
     }
   }
 
