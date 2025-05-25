@@ -129,54 +129,6 @@ module custom_cpu(
 	reg [8:0] state; 
 	reg [8:0] next_state;
 
-
-	// valid & ready signal
-	// always @(*) begin
-	// 	case (state)
-	// 		`INIT: begin
-	// 			Inst_Req_Valid = 1'b0;
-	// 			Inst_Ready = 1'b1;
-	// 			Read_data_Ready = 1'b1;
-	// 			MemWrite = 1'b0;
-	// 			MemRead = 1'b0;
-	// 		end
-	// 		`IF: begin
-	// 			Inst_Req_Valid = 1'b1;
-	// 			Inst_Ready = 1'b0;
-	// 			Read_data_Ready = 1'b0;
-	// 			MemWrite = 1'b0;
-	// 			MemRead = 1'b0;
-	// 		end
-	// 		`IW: begin
-	// 			Inst_Req_Valid = 1'b0;
-	// 			Inst_Ready = 1'b1;
-	// 		end
-	// 		`ID: begin
-	// 			Inst_Req_Valid = 1'b0;
-	// 			Inst_Ready = 1'b0;
-	// 		end
-	// 		`LD: begin
-	// 			MemRead = 1'b1;
-	// 		end
-	// 		`RDW: begin
-	// 			Read_data_Ready = 1'b1;
-	// 			MemRead = 1'b0;
-	// 		end
-	// 		`ST: begin
-	// 			MemWrite = 1'b1;
-	// 			// MemRead = 1'b0;
-	// 		end
-	// 		default: begin
-	// 			Inst_Req_Valid = 1'b0;
-	// 			Inst_Ready = 1'b0;
-	// 			Read_data_Ready = 1'b0;
-	// 			MemWrite = 1'b0;
-	// 			MemRead = 1'b0;
-	// 		end
-	// 	endcase
-	// end
-
-
 	// Instruction Decoding
 	always @(posedge clk) begin
 		if (Inst_Valid && Inst_Ready) IR <= Instruction;
@@ -228,7 +180,7 @@ module custom_cpu(
 			j_cnt <= j_cnt + 1'b1;
 		end
 	end
-	assign cpu_perf_cnt_2 = j_cnt;// j_cnt
+	assign cpu_perf_cnt_2 = j_cnt;// j_type_inst_cnt
 
 	reg [31:0] mem_cnt;
 	always @(posedge clk) begin
@@ -238,7 +190,7 @@ module custom_cpu(
 			mem_cnt <= mem_cnt + 1'b1;
 		end 
 	end
-	assign cpu_perf_cnt_3 = mem_cnt;// mem cnt
+	assign cpu_perf_cnt_3 = mem_cnt;// mem_fetching_and_storing_cnt
 
 	reg [31:0] branch_cnt;
 	always @(posedge clk) begin
@@ -248,9 +200,9 @@ module custom_cpu(
 			branch_cnt <= branch_cnt + 1'b1;
 		end
 	end
-	assign cpu_perf_cnt_4 = branch_cnt;// branch cnt
+	assign cpu_perf_cnt_4 = branch_cnt;// branch_type_inst_cnt
 
-	// rst
+	// state change
 	always @(posedge clk) begin
 		if (rst) begin
 			state <= `INIT;
@@ -327,7 +279,7 @@ module custom_cpu(
 		endcase
 	end
 
-	// valid & ready signal
+	// valid & ready signal generating
 	assign Inst_Req_Valid = (state == `IF);
 	assign Inst_Ready = (state == `INIT) || (state == `IW);
 	assign Read_data_Ready = (state == `INIT) || (state == `RDW);
@@ -420,20 +372,6 @@ module custom_cpu(
 		.Result(aluResult)
 	);// alu module
 
-	// reg aluZeroReg;
-	// always @(*) begin
-	// 	if (state == `ID) begin
-	// 		aluZeroReg = aluZero;
-	// 	end
-	// end
-
-	// reg [31:0] aluResultReg;
-	// always @(*) begin
-	// 	if (state == `ID) begin
-	// 		aluResultReg = aluResult;
-	// 	end
-	// end
-
 	// PC Logic
 	// wire [31:0] PCNext;
 	wire [31:0] PCOffset;// PC的偏移量
@@ -441,7 +379,6 @@ module custom_cpu(
 	always @(posedge clk) begin
 		if (state == `IW) begin
 			PCNext <= aluResult;
-			// PCRt = PC + 8;
 		end
 	end
 
@@ -450,8 +387,6 @@ module custom_cpu(
 			PCRt <= PC + 8;
 		end
 	end
-	// assign PCNext = PC + 4;
-	// assign PCRt = (state == `IF)? PC + 8;
 	
 	wire [31:0] immeExShift;
 	shifter shifterPC(
@@ -487,13 +422,9 @@ module custom_cpu(
 	assign PC = PC_reg;
 
 	// mem control
-	// assign MemWrite = opcode[5] & opcode[3];
-	// assign MemRead = opcode[5] & (~opcode[3]);
-	
 	assign Address = {32{opType == `ImemR}} & aluResult | (({32{opType == `ImemW}} & aluResult) & 32'hFFFFFFFC); 
 	
 	always @(posedge clk) begin
-		// Read_data_rf = 32'b0;
 	    if (state == `RDW && Read_data_Valid) begin	
 			Read_data_rf <= {32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & {{24{Read_data[7]}}, (Read_data[7:0])} | // 掩码：&32'h000000FF
 								{32{opType == `ImemR && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b01}} & {{24{Read_data[15]}}, (Read_data[15:8])} | 
@@ -519,8 +450,6 @@ module custom_cpu(
 		end
 	end
 
-	// always @(*) begin
-	// 	if (state == `ST && Mem_Req_Ready) begin
 			assign Write_strb = {4{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b00}} & 4'b0001 | // sb
 								{4{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b01}} & 4'b0010 | 
 								{4{opType == `ImemW && opcode[2:0] == 3'b000 && aluResult[1:0] == 2'b10}} & 4'b0100 | 
@@ -552,7 +481,5 @@ module custom_cpu(
 								{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b10}} & {RF_rdata2[15:0], 16'h0000} | 
 								{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b01}} & {RF_rdata2[23:0], 8'h00} | 
 								{32{opType == `ImemW && opcode[2:0] == 3'b110 && aluResult[1:0] == 2'b00}} & RF_rdata2;// Write_data Generating
-	// 	end
-	// end
 
 endmodule

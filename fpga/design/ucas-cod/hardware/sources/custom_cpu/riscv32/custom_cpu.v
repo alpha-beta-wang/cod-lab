@@ -207,8 +207,6 @@ module custom_cpu(
 			end
 			`ID: begin
 				next_state = `EX;
-				// if (IR) next_state = `EX;
-				// else next_state = `IF;
 			end
 			`EX: begin
 				if (opType[`R] || opType[`U] || opType[`J] || opType[`Ical] || opType[`Ijmp]) begin
@@ -257,52 +255,6 @@ module custom_cpu(
 	assign Read_data_Ready = (state == `INIT) || (state == `RDW);
 	assign MemWrite = (state == `ST);
 	assign MemRead = (state == `LD);
-
-	// valid & ready signal
-	// always @(*) begin
-	// 	case (state)
-	// 		`INIT: begin
-	// 			Inst_Req_Valid = 1'b0;
-	// 			Inst_Ready = 1'b1;
-	// 			Read_data_Ready = 1'b1;
-	// 			MemWrite = 1'b0;
-	// 			MemRead = 1'b0;
-	// 		end
-	// 		`IF: begin
-	// 			Inst_Req_Valid = 1'b1;
-	// 			Inst_Ready = 1'b0;
-	// 			Read_data_Ready = 1'b0;
-	// 			MemWrite = 1'b0;
-	// 			MemRead = 1'b0;
-	// 		end
-	// 		`IW: begin
-	// 			Inst_Req_Valid = 1'b0;
-	// 			Inst_Ready = 1'b1;
-	// 		end
-	// 		`ID: begin
-	// 			Inst_Req_Valid = 1'b0;
-	// 			Inst_Ready = 1'b0;
-	// 		end
-	// 		`LD: begin
-	// 			MemRead = 1'b1;
-	// 		end
-	// 		`RDW: begin
-	// 			Read_data_Ready = 1'b1;
-	// 			MemRead = 1'b0;
-	// 		end
-	// 		`ST: begin
-	// 			MemWrite = 1'b1;
-	// 			// MemRead = 1'b0;
-	// 		end
-	// 		default: begin
-	// 			Inst_Req_Valid = 1'b0;
-	// 			Inst_Ready = 1'b0;
-	// 			Read_data_Ready = 1'b0;
-	// 			MemWrite = 1'b0;
-	// 			MemRead = 1'b0;
-	// 		end
-	// 	endcase
-	// end
 
 	// Instruction Decoding
 	reg [31:0] IR;
@@ -445,7 +397,6 @@ module custom_cpu(
 	always @(posedge clk) begin
 		if (state == `IW) begin
 			PCNext <= aluResult;
-			// PCRt = PC + 8;
 		end
 	end
 
@@ -454,8 +405,6 @@ module custom_cpu(
 			PCRt <= PC + 8;
 		end
 	end
-	// assign PCNext = PC + 4;
-	// assign PCRt = (state == `IF)? PC + 8;
 
 	assign PCOffset = (state == `EX && opType[`B] && funct3 == 3'b000 && aluZero == 1) ? imm : 
 					  (state == `EX && opType[`B] && funct3 == 3'b001 && aluZero == 0)? imm : 
@@ -482,13 +431,9 @@ module custom_cpu(
 	assign PC = PC_reg;
 
 	// mem control
-	// assign MemWrite = opcode[5] & opcode[3];
-	// assign MemRead = opcode[5] & (~opcode[3]);
-	
 	assign Address = {32{opType[`Iload]}} & aluResult | (({32{opType[`S]}} & aluResult) & 32'hFFFFFFFC); 
 	
 	always @(posedge clk) begin
-		// Read_data_rf = 32'b0;
 	    if (state == `RDW && Read_data_Valid) begin	
 			Read_data_rf <= {32{opType[`Iload] && funct3 == 3'b000 && aluResult[1:0] == 2'b00}} & {{24{Read_data[7]}}, (Read_data[7:0])} | // 掩码：&32'h000000FF
 								{32{opType[`Iload] && funct3 == 3'b000 && aluResult[1:0] == 2'b01}} & {{24{Read_data[15]}}, (Read_data[15:8])} | 
@@ -506,8 +451,6 @@ module custom_cpu(
 		end
 	end
 
-	// always @(*) begin
-	// 	if (state == `ST && Mem_Req_Ready) begin
 			assign Write_strb = {4{opType[`S] && funct3 == 3'b000 && aluResult[1:0] == 2'b00}} & 4'b0001 | // sb
 								{4{opType[`S] && funct3 == 3'b000 && aluResult[1:0] == 2'b01}} & 4'b0010 | 
 								{4{opType[`S] && funct3 == 3'b000 && aluResult[1:0] == 2'b10}} & 4'b0100 | 
@@ -523,8 +466,5 @@ module custom_cpu(
 								{32{opType[`S] && funct3 == 3'b001 && aluResult[1:0] == 2'b00}} & {16'h0000, RF_rdata2[15:0]} | // sh
 								{32{opType[`S] && funct3 == 3'b001 && aluResult[1:0] == 2'b10}} & {RF_rdata2[15:0], 16'h0000} | 
 								{32{opType[`S] && funct3 == 3'b010}} & RF_rdata2;// sw
-	// 	end
-	// end
-
 
 endmodule
