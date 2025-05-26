@@ -250,8 +250,8 @@ int
 puts(const char *s)
 {
 	//TODO: Add your driver code here
-    unsigned int* status_reg =(unsigned int*)((char*)uart+UART_STATUS);
-	unsigned int* tx_reg = (unsigned int*)((char*)uart + UART_TX_FIFO);
+    volatile unsigned int* status_reg =(volatile unsigned int*)((char*)uart+UART_STATUS);
+	volatile unsigned int* tx_reg = (volatile unsigned int*)((char*)uart + UART_TX_FIFO);
 	int i; 
 	for(i = 0; s[i] != '\0'; i++){
 		while((*status_reg) & UART_TX_FIFO_FULL)
