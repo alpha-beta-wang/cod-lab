@@ -2,7 +2,7 @@
 #include "trap.h"
 #include "mul.h"
 #include "div.h"
-#include <sdlib.h>
+#include <stdlib.h>
 
 #define FRAC_BIT 10
 
