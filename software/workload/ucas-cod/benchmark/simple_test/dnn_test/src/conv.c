@@ -2,6 +2,7 @@
 #include "trap.h"
 #include "mul.h"
 #include "div.h"
+#include <sdlib.h>
 
 #define FRAC_BIT 10
 
@@ -75,7 +76,7 @@ void convolution()
 	short *out = (short *)addr.wr_addr;
 
 	unsigned output_offset = 0;
-	unsigned input_offset = 0;
+	// unsigned input_offset = 0;
 
 	unsigned input_fm_w = rd_size.d3;
 	unsigned input_fm_h = rd_size.d2;
@@ -143,7 +144,7 @@ void pooling()
 	short *out = (short *)addr.wr_addr;
 
 	unsigned output_offset = 0;
-	unsigned input_offset = 0;
+	// unsigned input_offset = 0;
 
 	unsigned input_fm_w = conv_size.d3;
 	unsigned input_fm_h = conv_size.d2;
