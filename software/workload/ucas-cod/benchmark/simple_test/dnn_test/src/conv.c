@@ -100,6 +100,42 @@ void convolution()
 	conv_size.d3 = conv_out_w;
 
 	//TODO: Please add your implementation here
+	// 内存分配
+    unsigned padded_input_w = input_fm_w + pad_len;
+    unsigned padded_input_h = input_fm_h + pad_len;
+    short *padded_input = (short *)malloc(padded_input_w * padded_input_h * sizeof(short));
+
+    // 读入
+    for (unsigned i = 0; i < padded_input_h; i++) {
+        for (unsigned j = 0; j < padded_input_w; j++) {
+            if (i >= pad && i < input_fm_h + pad && j >= pad && j < input_fm_w + pad) {
+                padded_input[i * padded_input_w + j] = in[(i - pad) * input_fm_w + (j - pad)];
+            } else {
+                padded_input[i * padded_input_w + j] = 0; // 填充为0
+            }
+        }
+    }
+
+    // convolution
+    for (unsigned c = 0; c < conv_size.d0; c++) { // 遍历输出通道
+        for (unsigned h = 0; h < conv_out_h; h++) { // 遍历行
+            for (unsigned w = 0; w < conv_out_w; w++) { // 遍历列
+                short sum = 0;
+                for (unsigned ky = 0; ky < weight_size.d2; ky++) { // 遍历卷积核每一行
+                    for (unsigned kx = 0; kx < weight_size.d3; kx++) { // 遍历卷积核每一列
+                        unsigned input_y = h * stride + ky;
+                        unsigned input_x = w * stride + kx;
+                        sum += padded_input[input_y * padded_input_w + input_x] * weight[(c * weight_size.d1 + ky) * weight_size.d3 + kx];
+                    }
+                }
+                out[output_offset + h * conv_out_w + w] = sum;
+            }
+        }
+        output_offset += conv_out_h * conv_out_w;
+    }
+
+    free(padded_input);
+
 }
 
 void pooling()
@@ -138,6 +174,44 @@ void pooling()
 	}
 
 	//TODO: Please add your implementation here
+	unsigned padded_pool_w = conv_size.d3 + pad_len;
+    unsigned padded_pool_h = conv_size.d2 + pad_len;
+    short *padded_pool_input = (short *)malloc(padded_pool_w * padded_pool_h * sizeof(short));
+
+    // 读入
+    for (unsigned i = 0; i < padded_pool_h; i++) {
+        for (unsigned j = 0; j < padded_pool_w; j++) {
+            if (i >= pad && i < conv_size.d2 + pad && j >= pad && j < conv_size.d3 + pad) {
+                padded_pool_input[i * padded_pool_w + j] = out[(i - pad) * conv_size.d3 + (j - pad)];
+            } else {
+                padded_pool_input[i * padded_pool_w + j] = 0; // 填充为0
+            }
+        }
+    }
+
+    // pooling
+    output_offset = 0;
+    for (unsigned f = 0; f < conv_size.d0; f++) { // 遍历输出通道
+        for (unsigned y = 0; y < pool_out_h; y++) { // 遍历行
+            for (unsigned x = 0; x < pool_out_w; x++) { // 遍历列
+                short max_val = padded_pool_input[y * stride * padded_pool_w + x * stride];
+                for (unsigned ky = 0; ky < KERN_ATTR_POOL_KERN_SIZE; ky++) { // 遍历池化核每一行
+                    for (unsigned kx = 0; kx < KERN_ATTR_POOL_KERN_SIZE; kx++) { // 遍历池化核每一列
+                        unsigned input_y = y * stride + ky;
+                        unsigned input_x = x * stride + kx;
+                        short val = padded_pool_input[input_y * padded_pool_w + input_x];
+                        if (val > max_val) {
+                            max_val = val;
+                        }
+                    }
+                }
+                out[output_offset + y * pool_out_w + x] = max_val;
+            }
+        }
+        output_offset += pool_out_h * pool_out_w;
+    }
+
+    free(padded_pool_input);
 
 }
 
@@ -148,6 +222,10 @@ void launch_hw_accel()
 	volatile int* gpio_done = (void*)(GPIO_DONE_ADDR);
 
 	//TODO: Please add your implementation here
+	gpio_start[0] = 1; // 启动加速器
+	if (gpio_done[0] == 1)
+		gpio_start[0] = 0; // 停止加速器
+	
 }
 #endif
 

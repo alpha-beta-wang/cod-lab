@@ -305,6 +305,7 @@ module custom_cpu(
 
 	wire [31:0] aluResult;// alu运算结果
 	wire [31:0] shiftResult;// shifter运算结果
+	wire [31:0] mulResult;// 乘法运算
 	reg [31:0] PCNext;// PC+4
 	reg [31:0] PCRt;// PC+8
 
@@ -314,6 +315,7 @@ module custom_cpu(
 					  {5{opType[`Ijmp]}} & rd | {5{opType[`Iload]}} & rd;// RF_waddr Generating
 	assign RF_wdata = {32{opType[`R] && funct3 != 3'b001 && funct3 != 3'b101}} & aluResult | 
 					  {32{opType[`R] && (funct3 == 3'b001 || funct3 == 3'b101)}} & shiftResult | 
+					  {32{opType[`R] && (funct3 == 3'b000 && funct7 == 7'b0000001)}} & mulResult |
 					  {32{opType[`Ical] && funct3 != 3'b001 && funct3 != 3'b101}} & aluResult | 
 					  {32{opType[`Ical] && (funct3 == 3'b001 || funct3 == 3'b101)}} & shiftResult | 
 					  {32{opType[`U] && opcode[5]}} & imm | {32{opType[`U] && !opcode[5]}} & aluResult | 
@@ -389,6 +391,9 @@ module custom_cpu(
 		.Zero(aluZero),
 		.Result(aluResult)
 	);// alu module
+
+	// mul logic
+	assign mulResult = $signed(RF_raddr1) * $signed(RF_raddr2);
 
 	// PC Logic
 	// wire [31:0] PCNext;
