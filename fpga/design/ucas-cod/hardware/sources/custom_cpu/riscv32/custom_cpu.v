@@ -88,7 +88,7 @@ module custom_cpu(
 	`define U 6
 	`define J 7
 
-	reg [7:0] opType;
+	wire [7:0] opType;
 	`define RType 8'b00000001
 	`define ITypeCal 8'b00000010
 	`define ITypeLoad 8'b00000100
@@ -187,7 +187,7 @@ module custom_cpu(
 		end
 	end
 
-		// next_state cal
+	// next_state cal
 	always @(*) begin
 		case (state)
 			`INIT: next_state = `IF;
@@ -268,33 +268,41 @@ module custom_cpu(
 	wire [4:0] rd = IR[11:7];
 	wire [2:0] funct3 = IR[14:12];
 	wire [6:0] funct7 = IR[31:25];
-	reg [31:0] imm;
+	wire [31:0] imm;
 
 	// instruction type decoding
-	always @(posedge clk) begin
-		opType[`R] <= (opcode == 7'b0110011);
-		opType[`Ical] <= (opcode == 7'b0010011);
-		opType[`Iload] <= (opcode == 7'b0000011);
-		opType[`Ijmp] <= (opcode == 7'b1100111);
-		opType[`S] <= (opcode == 7'b0100011);
-		opType[`B] <= (opcode == 7'b1100011);
-		opType[`U] <= (opcode == 7'b0110111) || (opcode == 7'b0010111);
-		opType[`J] <= (opcode == 7'b1101111);
-	end
+	// always @(*) begin
+	assign opType[`R] = (opcode == 7'b0110011);
+	assign opType[`Ical] = (opcode == 7'b0010011);
+	assign opType[`Iload] = (opcode == 7'b0000011);
+	assign opType[`Ijmp] = (opcode == 7'b1100111);
+	assign opType[`S] = (opcode == 7'b0100011);
+	assign opType[`B] = (opcode == 7'b1100011);
+	assign opType[`U] = (opcode == 7'b0110111) || (opcode == 7'b0010111);
+	assign opType[`J] = (opcode == 7'b1101111);
+	// end
 
 	// imme generating
-	always @(posedge clk) begin
-		case (opType)
-			`ITypeCal: imm <= {{20{IR[31]}}, IR[31:20]};
-			`ITypeLoad: imm <= {{20{IR[31]}}, IR[31:20]};
-			`ITypeJmp: imm <= {{20{IR[31]}}, IR[31:20]};
-			`SType: imm <= {{20{IR[31]}}, IR[31:25], IR[11:7]};
-			`BType: imm <= {{19{IR[31]}}, IR[31], IR[7], IR[30:25], IR[11:8], 1'b0};
-			`UType: imm <= {IR[31:12], 12'b0};
-			`JType: imm <= {{11{IR[31]}}, IR[31], IR[19:12], IR[20], IR[30:21], 1'b0};
-			default: imm <= 32'b0;
-		endcase
-	end
+	// always @(*) begin
+	// 	case (opType)
+	// 		`ITypeCal: imm = {{20{IR[31]}}, IR[31:20]};
+	// 		`ITypeLoad: imm = {{20{IR[31]}}, IR[31:20]};
+	// 		`ITypeJmp: imm = {{20{IR[31]}}, IR[31:20]};
+	// 		`SType: imm = {{20{IR[31]}}, IR[31:25], IR[11:7]};
+	// 		`BType: imm = {{19{IR[31]}}, IR[31], IR[7], IR[30:25], IR[11:8], 1'b0};
+	// 		`UType: imm = {IR[31:12], 12'b0};
+	// 		`JType: imm = {{11{IR[31]}}, IR[31], IR[19:12], IR[20], IR[30:21], 1'b0};
+	// 		default: imm = 32'b0;
+	// 	endcase
+	// end
+
+	assign imm = {32{opType[`Ical]}} & {{20{IR[31]}}, IR[31:20]} |  
+					{32{opType[`Iload]}} & {{20{IR[31]}}, IR[31:20]} | 
+					{32{opType[`Ijmp]}} & {{20{IR[31]}}, IR[31:20]} | 
+					{32{opType[`S]}} & {{20{IR[31]}}, IR[31:25], IR[11:7]} | 
+					{32{opType[`B]}} & {{19{IR[31]}}, IR[31], IR[7], IR[30:25], IR[11:8], 1'b0} | 
+					{32{opType[`U]}} & {IR[31:12], 12'b0} | 
+					{32{opType[`J]}} & {{11{IR[31]}}, IR[31], IR[19:12], IR[20], IR[30:21], 1'b0};// imm Generating
 
 	// register file
 	reg [31:0] Read_data_rf;// 用于Iload指令的读数据，是对Read_data的处理结果
