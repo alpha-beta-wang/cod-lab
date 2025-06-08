@@ -271,7 +271,6 @@ module custom_cpu(
 	wire [31:0] imm;
 
 	// instruction type decoding
-	// always @(*) begin
 	assign opType[`R] = (opcode == 7'b0110011);
 	assign opType[`Ical] = (opcode == 7'b0010011);
 	assign opType[`Iload] = (opcode == 7'b0000011);
@@ -280,22 +279,8 @@ module custom_cpu(
 	assign opType[`B] = (opcode == 7'b1100011);
 	assign opType[`U] = (opcode == 7'b0110111) || (opcode == 7'b0010111);
 	assign opType[`J] = (opcode == 7'b1101111);
-	// end
 
 	// imme generating
-	// always @(*) begin
-	// 	case (opType)
-	// 		`ITypeCal: imm = {{20{IR[31]}}, IR[31:20]};
-	// 		`ITypeLoad: imm = {{20{IR[31]}}, IR[31:20]};
-	// 		`ITypeJmp: imm = {{20{IR[31]}}, IR[31:20]};
-	// 		`SType: imm = {{20{IR[31]}}, IR[31:25], IR[11:7]};
-	// 		`BType: imm = {{19{IR[31]}}, IR[31], IR[7], IR[30:25], IR[11:8], 1'b0};
-	// 		`UType: imm = {IR[31:12], 12'b0};
-	// 		`JType: imm = {{11{IR[31]}}, IR[31], IR[19:12], IR[20], IR[30:21], 1'b0};
-	// 		default: imm = 32'b0;
-	// 	endcase
-	// end
-
 	assign imm = {32{opType[`Ical]}} & {{20{IR[31]}}, IR[31:20]} |  
 					{32{opType[`Iload]}} & {{20{IR[31]}}, IR[31:20]} | 
 					{32{opType[`Ijmp]}} & {{20{IR[31]}}, IR[31:20]} | 
