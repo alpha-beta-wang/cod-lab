@@ -126,6 +126,7 @@ module custom_cpu(
 	`define	ST 9'b010000000
 	`define	WB 9'b100000000
 	
+	
 	reg [8:0] state; 
 	reg [8:0] next_state;
 
