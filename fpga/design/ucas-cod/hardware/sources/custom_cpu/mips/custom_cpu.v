@@ -79,6 +79,8 @@ module custom_cpu(
 	wire [4:0] RF_raddr2;
 	wire [31:0] RF_rdata2;
 
+	reg whe_intr_valid; // 用于中断指令的有效信号
+
 	// Instruction Type Code(for contrast)  用于指令类型的识别
 	`define RType 6'b000000
 	`define REGIMMType 6'b000001
@@ -87,6 +89,7 @@ module custom_cpu(
 	`define ITypeCal 3'b001
 	`define ITypeMemR 1'b1 
 	`define ITypeMemW 3'b101
+	`define ERET 6'b010000
 
 	// Opration Decode 用于对指令的解码，结果从opType输出，用作后续模块的控制信号
 	`define Ralu 4'b0000
@@ -99,6 +102,7 @@ module custom_cpu(
 	`define Ical 4'b0111 
 	`define ImemR 4'b1000 
 	`define ImemW 4'b1001
+	`define ERET 4'b1010
 
 	// ALU Operation Code  用于alu的的操作码，宏定义提高代码可读性
 	`define ALUopAND 3'b000
@@ -116,19 +120,19 @@ module custom_cpu(
 	`define ShiftopSRA 2'b11
 
 	// FSM
-	`define	INIT 9'b000000001
-    `define	IF 9'b000000010
-	`define	IW 9'b000000100	
-	`define	ID 9'b000001000
-	`define	EX 9'b000010000
-	`define	LD 9'b000100000
-	`define	RDW 9'b001000000
-	`define	ST 9'b010000000
-	`define	WB 9'b100000000
+	`define	INIT 10'b0000000001
+    `define	IF 10'b0000000010
+	`define	IW 10'b0000000100	
+	`define	ID 10'b0000001000
+	`define	EX 10'b0000010000
+	`define	LD 10'b0000100000
+	`define	RDW 10'b0001000000
+	`define	ST 10'b0010000000
+	`define	WB 10'b0100000000
+	`define INTR 10'b1000000000
 	
-	
-	reg [8:0] state; 
-	reg [8:0] next_state;
+	reg [9:0] state; 
+	reg [9:0] next_state;
 
 	// Instruction Decoding
 	always @(posedge clk) begin
@@ -150,7 +154,8 @@ module custom_cpu(
 	assign opType = {4{(opcode == `RType) && (funct[5] == 1'b1)}} & `Ralu | {4{(opcode == `RType) && (funct[5:3] == 3'b000)}} & `Rsft |
 					{4{(opcode == `RType) && ({funct[5:3], funct[1] }== 4'b0010)}} & `Rjmp | {4{(opcode == `RType) && ({funct[5:3], funct[1]} == 4'b0011)}} & `Rmov |
 					{4{(opcode == `REGIMMType)}} & `REGIMM | {4{(opcode[5:1] == `JType)}} & `J | {4{(opcode[5:2] == `ITypeBran)}} & `Ibranch | 
-					{4{(opcode[5:3] == `ITypeCal)}} & `Ical | {4{(opcode[5] == `ITypeMemR)}} & `ImemR | {4{(opcode[5:3] == `ITypeMemW)}} & `ImemW;// opType Decode 并行产生控制信号
+					{4{(opcode[5:3] == `ITypeCal)}} & `Ical | {4{(opcode[5] == `ITypeMemR)}} & `ImemR | {4{(opcode[5:3] == `ITypeMemW)}} & `ImemW | 
+					{4{(opcode == `ERET) && (rs == 5'b10000) && (funct== 6'b011000)}} & `ERET;// opType Decode 并行产生控制信号
 
 	// perfoemance counter
 	reg [31:0] cycle_cnt;
@@ -217,11 +222,16 @@ module custom_cpu(
 		case (state)
 			`INIT: next_state = `IF;
 			`IF: begin
-				if (Inst_Req_Ready) begin
+				if (intr && whe_intr_valid) begin
+					next_state = `INTR;
+				end else if (Inst_Req_Ready) begin
 					next_state = `IW;
 				end else begin
 					next_state = `IF;
 				end
+			end
+			`INTR: begin
+				next_state = `IF;
 			end
 			`IW: begin
 				if (Inst_Valid) begin
@@ -286,6 +296,17 @@ module custom_cpu(
 	assign Read_data_Ready = (state == `INIT) || (state == `RDW);
 	assign MemWrite = (state == `ST);
 	assign MemRead = (state == `LD);
+
+	// intr control
+	always @(posedge clk) begin
+		if (rst) begin
+			whe_intr_valid <= 1'b1;
+		end else if (state == `INTR) begin
+			whe_intr_valid <= 1'b0;
+		end else if (opType == `ERET) begin
+			whe_intr_valid <= 1'b1;
+		end
+	end
 
 	// RF control
 	reg [31:0] Read_data_rf;// 用于ImemR指令的读数据，是对Read_data的处理结果
@@ -376,6 +397,7 @@ module custom_cpu(
 	// PC Logic
 	// wire [31:0] PCNext;
 	wire [31:0] PCOffset;// PC的偏移量
+	reg [31:0] EPC;// 保存程序执行现场
 
 	always @(posedge clk) begin
 		if (state == `IW) begin
@@ -386,6 +408,12 @@ module custom_cpu(
 	always @(posedge clk) begin
 		if (state == `IF) begin
 			PCRt <= PC + 8;
+		end
+	end
+
+	always @(posedge clk) begin
+		if (state == `INTR) begin
+			EPC <= PC;
 		end
 	end
 	
@@ -415,7 +443,9 @@ module custom_cpu(
 					  (opType == `J && state == `EX) ? {PC[31:28], Instr_index[25:0], 2'b00} : 
 					  (opType == `Ibranch && state == `EX) ? PCNext + PCOffset :
 					  (opType == `REGIMM && state == `EX) ? PCNext + PCOffset :
-					  (opType != `Rjmp && opType != `J && opType != `Ibranch && state == `ID) ? PCNext + PCOffset :
+					  (state == `INTR) ? 32'h00000100 :
+					  (opType == `ERET && state == `ID) ? EPC :
+					  (opType != `Rjmp && opType != `J && opType != `Ibranch && opType != `ERET && state == `ID) ? PCNext + PCOffset : 
 					  PC;
 		end
 	end
