@@ -104,65 +104,51 @@ void convolution()
 
 
 	//TODO: Please add your implementation here
-	unsigned padded_input_w = input_fm_h + pad_len;// 填充后输入宽度
-	unsigned padded_input_h = input_fm_h + pad_len;// 填充后输入高度
-	// short *padded_input = (short*)malloc(padded_input_w * padded_input_h * sizeof(short));
-	short padded_input[padded_input_w * padded_input_h];
-	// memset(padded_input, 0, sizeof(padded_input)); // 初始化
-	for (int i = 0; i < padded_input_w * padded_input_h; i++) {
-		padded_input[i] = 0; // 初始化
-	}
+	typedef short IN_TYPE[rd_size.d1][rd_size.d2][rd_size.d3];
+    	IN_TYPE *IN = (IN_TYPE *) (in + input_offset);
+	typedef short WEIGHT_TYPE[weight_size.d0][weight_size.d1][mul(weight_size.d2, weight_size.d3) + 1]; 
+    	WEIGHT_TYPE *WEIGHT = (WEIGHT_TYPE *) weight;
+    	typedef short OUT_TYPE[conv_size.d1][conv_size.d2][conv_size.d3];
+    	OUT_TYPE *OUT = (OUT_TYPE *) (out + output_offset);
 
-	unsigned in_channel = rd_size.d1; // 输入通道数
-	unsigned out_channel = wr_size.d1; // 输出通道数
-
-	unsigned weightSize = 1 + weight_size.d2 * weight_size.d3; // 单个卷积核的大小
-	unsigned weight_channel_size = in_channel * weightSize;// 每个通道卷积核大小
-
-	for(unsigned oc = 0; oc < out_channel; oc++){// 对每个输出通道
-		short bias = weight[oc * weight_channel_size];
-
-		for(unsigned o_h = 0; o_h < conv_out_h; o_h++){// 遍历输出的每一行
-			for(unsigned o_w = 0; o_w < conv_out_w; o_w++){// 遍历输出的每一列
-				int acc = bias;
-
-				// 遍历输入通道
-				for(unsigned ic = 0; ic < in_channel; ic++){
-					input_offset = ic * input_fm_h * input_fm_w; // 计算输入通道的偏移量
-					// 填充输入数据
-					for(unsigned i = 0; i < padded_input_h; i++){
-						for(unsigned j = 0; j < padded_input_w; j++){
-							if(i >= pad && i < input_fm_h + pad && j >= pad && j < input_fm_w + pad){
-								padded_input[i * padded_input_w + j] = in[input_offset + (i - pad) * input_fm_w + (j - pad)];
-							}else{
-								padded_input[i * padded_input_w + j] = 0; // 填充为0
-							}
-						}
+	for(int no = 0; no < wr_size.d1; no++)
+	{
+		for (int ni = 0; ni < rd_size.d1; ni++)
+		{
+			for(int y = 0; y < conv_size.d2; y++)
+			{
+				int ybase = mul(y, stride) - pad;
+				for(int x = 0; x < conv_size.d3; x++)
+				{
+					int xbase = mul(x, stride) - pad;
+					if(ni == 0)
+					{ 
+                        			(*OUT)[no][y][x] = (*WEIGHT)[no][0][0];
+					}	
+					int conv_res = 0;
+                    			for (int ky = 0; ky < weight_size.d2; ky++) 
+					{
+                        			int yoffset = mul(ky, weight_size.d3);
+                        			int ih = ky + ybase;
+                        			for (int kx = 0; kx < weight_size.d3; kx++) 
+						{
+                            				int iw = kx + xbase;
+                            				if (iw >= 0 && iw < input_fm_w && ih >= 0 && ih < input_fm_h) 
+							{
+                                				conv_res += mul((*IN)[ni][ih][iw], (*WEIGHT)[no][ni][yoffset + kx + 1]);
+                            				}
+                        			}
 					}
-				
-
-					// 计算当前输入通道对当前输出通道贡献
-					for(unsigned wei_h = 0; wei_h < weight_size.d2; wei_h++){
-						for(unsigned wei_w = 0; wei_w < weight_size.d3; wei_w++){
-							unsigned input_w = o_w * stride + wei_w; // 计算输入数据的w坐标
-							unsigned input_h = o_h * stride + wei_h; // 计算输入数据的h坐标
-
-							short input_val = padded_input[input_h * padded_input_w + input_w]; // 读取当前位置的输入数据
-
-							unsigned weight_hw = oc * weight_channel_size + ic * weightSize + 1 + wei_h * weight_size.d3 + wei_w; // 计算权值下标
-							acc += mul(input_val, weight[weight_hw]);
-						}
-					}
+                    			(*OUT)[no][y][x] += conv_res >> FRAC_BIT;
 				}
-
-				out[output_offset + o_h * conv_out_w + o_w] = (short)(acc >> FRAC_BIT); // 将累加结果右移FRAC_BIT位，转换为定点数格式
 			}
 		}
-		output_offset += conv_out_h * conv_out_w;; // 更新输出偏移量
 	}
 
-	// free(padded_input);
+}
 
+short MAX(short a, short b) {
+    return a > b ? a : b;
 }
 
 void pooling()
@@ -202,37 +188,38 @@ void pooling()
 
 
 	//TODO: Please add your implementation here
-	short *in = (short *)addr.rd_addr;// 输入地址
+	short *in = (short *)addr.wr_addr;
 
-	unsigned channels = conv_size.d1;
-	unsigned kernel_size = KERN_ATTR_POOL_KERN_SIZE;
+    	typedef short IN_TYPE[conv_size.d1][conv_size.d2][conv_size.d3];
+    	IN_TYPE *IN = (IN_TYPE *) (in + input_offset);
+    	typedef short OUT_TYPE[wr_size.d1][pool_out_h][pool_out_w];
+    	OUT_TYPE *OUT = (OUT_TYPE *) (out + output_offset);
 
-	for (unsigned c = 0; c < channels; ++c) {
-		for (unsigned h = 0; h < pool_out_h; ++h) {
-			for (unsigned w = 0; w < pool_out_w; ++w) {
-
-				short max_val = -32768; // Minimum value for int16
-				for (unsigned kh = 0; kh < kernel_size; ++kh) {
-					for (unsigned kw = 0; kw < kernel_size; ++kw) {
-						int in_y = h * stride + kh - pad;
-						int in_x = w * stride + kw - pad;
-
-						if (in_y >= 0 && in_y < input_fm_h && in_x >= 0 && in_x < input_fm_w) {
-							short val = in[input_offset + in_y * input_fm_w + in_x];
-							if (val > max_val) {
-								max_val = val;
-							}
-						}
-					}
-				}
-
-				out[output_offset + h * pool_out_w + w] = max_val;
-			}
-		}
-
-		input_offset += input_fm_w * input_fm_h;
-		output_offset += pool_out_w * pool_out_h;
-	}
+    	for (int no = 0; no < wr_size.d1; no++) 
+	{
+        	for (int y = 0; y < pool_out_h; y++) 
+		{
+            		int ybase = mul(y, stride) - pad;
+            		for (int x = 0; x < pool_out_w; x++) 
+			{
+                		int xbase = mul(x, stride) - pad;
+                		short max = 0x8000;
+                		for (int ky =0 ; ky < KERN_ATTR_POOL_KERN_SIZE; ky++) 
+				{
+                    			int ih = ky + ybase;
+                    			for (int kx = 0; kx < KERN_ATTR_POOL_KERN_SIZE; kx++) 
+					{
+                        			int iw = kx + xbase;
+                        			if (iw >= 0 && iw < input_fm_w && ih >= 0 && ih < input_fm_h) 
+						{
+                            				max = MAX(max, (*IN)[no][ih][iw]);
+                        			}
+                    			}
+                		}
+                		(*OUT)[no][y][x] = max;
+            		}
+        	}
+    	}
 }
 
 #ifdef USE_HW_ACCEL
