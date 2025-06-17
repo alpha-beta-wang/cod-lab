@@ -106,7 +106,9 @@ void convolution()
 	//TODO: Please add your implementation here
 	unsigned padded_input_w = input_fm_h + pad_len;// 填充后输入宽度
 	unsigned padded_input_h = input_fm_h + pad_len;// 填充后输入高度
-	short *padded_input = (short*)malloc(padded_inout_w * padded_input_h * sizeof(short));
+	// short *padded_input = (short*)malloc(padded_input_w * padded_input_h * sizeof(short));
+	short padded_input[padded_input_w * padded_input_h];
+	memset(padded_input, 0, sizeof(padded_input)); // 初始化
 
 	unsigned in_channel = rd_size.d1; // 输入通道数
 	unsigned out_channel = wr_size.d1; // 输出通道数
@@ -134,18 +136,19 @@ void convolution()
 							}
 						}
 					}
-				}
+				
 
-				// 计算当前输入通道对当前输出通道贡献
-				for(unsigned wei_h = 0; wei_h < weight_size.d2; wei_h++){
-					for(unsigned wei_w = 0; wei_w < weight_size.d3; wei_w++){
-						unsigned input_w = o_w * stride + wei_w; // 计算输入数据的w坐标
-						unsigned input_h = o_h * stride + wei_h; // 计算输入数据的h坐标
+					// 计算当前输入通道对当前输出通道贡献
+					for(unsigned wei_h = 0; wei_h < weight_size.d2; wei_h++){
+						for(unsigned wei_w = 0; wei_w < weight_size.d3; wei_w++){
+							unsigned input_w = o_w * stride + wei_w; // 计算输入数据的w坐标
+							unsigned input_h = o_h * stride + wei_h; // 计算输入数据的h坐标
 
-						short input_val = padded_input[input_h * padded_input_w + input_w]; // 读取当前位置的输入数据
+							short input_val = padded_input[input_h * padded_input_w + input_w]; // 读取当前位置的输入数据
 
-						unsigned weight_hw = oc * weight_channel_size + ic * weight_size + 1 + wei_h * weight_size.d3 + wei_w; // 计算权值下标
-						acc += mul(input_val, weight[weight_hw]);
+							unsigned weight_hw = oc * weight_channel_size + ic * weight_size + 1 + wei_h * weight_size.d3 + wei_w; // 计算权值下标
+							acc += mul(input_val, weight[weight_hw]);
+						}
 					}
 				}
 
@@ -155,7 +158,7 @@ void convolution()
 		output_offset += conv_out_h * conv_out_w;; // 更新输出偏移量
 	}
 
-	free(padded_input);
+	// free(padded_input);
 
 }
 
@@ -196,6 +199,8 @@ void pooling()
 
 
 	//TODO: Please add your implementation here
+	short *in = (short *)addr.rd_addr;// 输入地址
+
 	unsigned channels = conv_size.d1;
 	unsigned kernel_size = KERN_ATTR_POOL_KERN_SIZE;
 
