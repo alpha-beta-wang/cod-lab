@@ -79,7 +79,7 @@ module engine_core #(
 	`define RD_REQ 5'b00010
 	`define RD_DATA 5'b00100
 	`define WR_REQ 5'b01000
-	`define WR_DATA 5'10000
+	`define WR_DATA 5'b10000
 
 	// 读引擎信号寄存器
 	reg [4:0] rd_state;
@@ -96,8 +96,8 @@ module engine_core #(
     reg [31:0] wr_burst_count;
 
 	// FIFO写控制
-	assign fifo_wen = rd_ready & rd_valid;
-	assign fifo_wdata = rd_data;
+	assign fifo_wen = rd_ready && rd_valid;
+	assign fifo_wdata = rd_rdata;
 
 	// 寄存器输出
 	assign   src_base = src_base_reg;
