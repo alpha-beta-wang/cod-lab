@@ -116,8 +116,8 @@ void convolution()
 	unsigned in_channel = rd_size.d1; // 输入通道数
 	unsigned out_channel = wr_size.d1; // 输出通道数
 
-	unsigned weight_size = 1 + weight_size.d2 * weight_size.d3; // 单个卷积核的大小
-	unsigned weight_channel_size = in_channel * weight_size;// 每个通道卷积核大小
+	unsigned weightSize = 1 + weight_size.d2 * weight_size.d3; // 单个卷积核的大小
+	unsigned weight_channel_size = in_channel * weightSize;// 每个通道卷积核大小
 
 	for(unsigned oc = 0; oc < out_channel; oc++){// 对每个输出通道
 		short bias = weight[oc * weight_channel_size];
@@ -149,7 +149,7 @@ void convolution()
 
 							short input_val = padded_input[input_h * padded_input_w + input_w]; // 读取当前位置的输入数据
 
-							unsigned weight_hw = oc * weight_channel_size + ic * weight_size + 1 + wei_h * weight_size.d3 + wei_w; // 计算权值下标
+							unsigned weight_hw = oc * weight_channel_size + ic * weightSize + 1 + wei_h * weight_size.d3 + wei_w; // 计算权值下标
 							acc += mul(input_val, weight[weight_hw]);
 						}
 					}
