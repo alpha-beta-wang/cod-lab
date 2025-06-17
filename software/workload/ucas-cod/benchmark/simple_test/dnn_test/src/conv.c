@@ -108,7 +108,10 @@ void convolution()
 	unsigned padded_input_h = input_fm_h + pad_len;// 填充后输入高度
 	// short *padded_input = (short*)malloc(padded_input_w * padded_input_h * sizeof(short));
 	short padded_input[padded_input_w * padded_input_h];
-	memset(padded_input, 0, sizeof(padded_input)); // 初始化
+	// memset(padded_input, 0, sizeof(padded_input)); // 初始化
+	for (int i = 0; i < padded_input_w * padded_input_h; i++) {
+		padded_input[i] = 0; // 初始化
+	}
 
 	unsigned in_channel = rd_size.d1; // 输入通道数
 	unsigned out_channel = wr_size.d1; // 输出通道数
