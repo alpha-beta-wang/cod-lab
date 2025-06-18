@@ -129,7 +129,6 @@ module engine_core #(
 	
     // 控制寄存器写入
     always @(posedge clk) begin
-        tail_ptr_done <= 1'b0;
 
         if (rst) begin
             src_base_reg <= 32'h0;
@@ -165,6 +164,8 @@ module engine_core #(
 
 	 // DMA核心控制逻辑
     always @(posedge clk) begin
+        tail_ptr_done <= 1'b0;
+        
         if (rst) begin
             rd_state <= `IDLE;
             wr_state <= `IDLE;
