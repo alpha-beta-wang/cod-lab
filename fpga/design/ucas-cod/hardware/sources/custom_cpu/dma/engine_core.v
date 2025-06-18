@@ -95,6 +95,9 @@ module engine_core #(
     reg [4:0] wr_burst_len;
     reg [31:0] wr_burst_count;
 
+    // tail_ptr完成标志
+    reg tail_ptr_done;
+
 	// FIFO写控制
 	assign fifo_wen = rd_ready && rd_valid;
 	assign fifo_wdata = rd_rdata;
@@ -126,6 +129,8 @@ module engine_core #(
 	
     // 控制寄存器写入
     always @(posedge clk) begin
+        tail_ptr_done <= 1'b0;
+
         if (rst) begin
             src_base_reg <= 32'h0;
             dest_base_reg <= 32'h0;
@@ -138,16 +143,10 @@ module engine_core #(
         end else begin
             if (reg_wr_en[0]) src_base_reg <= reg_wr_data;
             if (reg_wr_en[1]) dest_base_reg <= reg_wr_data;
-            if (reg_wr_en[2]) begin 
+            if (reg_wr_en[2]) begin
                 tail_ptr_reg <= reg_wr_data;
-            end else if ((rd_count == dma_size_reg) && (wr_count == dma_size_reg)) begin// 子缓冲区完成检测
-                // 更新尾指针
+            end else if (tail_ptr_done) begin
                 tail_ptr_reg <= tail_ptr_reg + dma_size_reg;
-                // 重置计数器
-                rd_count <= 32'h0;
-                wr_count <= 32'h0;
-                // 设置中断标志
-                ctrl_stat_reg[31] <= 1'b1;
             end
             if (reg_wr_en[3]) head_ptr_reg <= reg_wr_data;
             if (reg_wr_en[4]) dma_size_reg <= reg_wr_data;
@@ -157,6 +156,9 @@ module engine_core #(
                     ctrl_stat_reg[31] <= 1'b0;//（改）
                 // 写EN位
                 ctrl_stat_reg[0] <= reg_wr_data[0];//（？）
+            end else if (tail_ptr_done) begin
+                // 如果当前DMA操作完成，设置中断标志
+                ctrl_stat_reg[31] <= 1'b1;
             end
         end
     end
@@ -238,6 +240,16 @@ module engine_core #(
                 end
             endcase
             
+            // 子缓冲区完成检测
+            if ((rd_count == dma_size_reg) && (wr_count == dma_size_reg)) begin
+                // 更新当前缓冲区完成标志
+                tail_ptr_done <= 1'b1;
+                // 重置计数器
+                rd_count <= 32'h0;
+                wr_count <= 32'h0;
+                // 设置中断标志
+                // ctrl_stat_reg[31] <= 1'b1;
+            end
         end
     end
 endmodule
