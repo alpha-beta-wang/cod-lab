@@ -158,7 +158,7 @@ void convolution()
 				out[output_offset + o_h * conv_out_w + o_w] = (short)(acc >> FRAC_BIT); // 将累加结果右移FRAC_BIT位，转换为定点数格式
 			}
 		}
-		output_offset += conv_out_h * conv_out_w;; // 更新输出偏移量
+		output_offset += conv_out_h * conv_out_w; // 更新输出偏移量
 	}
 
 	// free(padded_input);
