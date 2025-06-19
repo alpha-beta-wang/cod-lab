@@ -104,7 +104,7 @@ void convolution()
 
 
 	//TODO: Please add your implementation here
-	unsigned padded_input_w = input_fm_h + pad_len;// 填充后输入宽度
+	unsigned padded_input_w = input_fm_w + pad_len;// 填充后输入宽度
 	unsigned padded_input_h = input_fm_h + pad_len;// 填充后输入高度
 	// short *padded_input = (short*)malloc(padded_input_w * padded_input_h * sizeof(short));
 	short padded_input[padded_input_w * padded_input_h];
