@@ -2,6 +2,7 @@
 #include "trap.h"
 #include "mul.h"
 #include "div.h"
+#include "perf.h"
 #include <stdlib.h>
 
 #define FRAC_BIT 10          // 定义分数位的长度为10位，用于定点数精度设置
@@ -298,10 +299,10 @@ int main()
 	printf("starting pooling\n");
 	pooling();
 #endif
-	// Result res;
-	// res.msec = 0;
+	Result res;
+	res.msec = 0;
 
-	// bench_prepare(&res);
+	bench_prepare(&res);
 
 	int result = comparing();
 	printf("benchmark finished\n");
@@ -312,9 +313,9 @@ int main()
 		nemu_assert(0);
 	}
 
-	// bench_done(&res);
+	bench_done(&res);
 
-	// printf("total cycle %d\n",res.msec);
+	printf("total cycle %d\n",res.msec);
 
 	return 0;
 }
