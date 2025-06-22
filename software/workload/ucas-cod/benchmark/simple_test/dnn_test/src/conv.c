@@ -297,6 +297,10 @@ int main()
 	printf("starting pooling\n");
 	pooling();
 #endif
+	Result res;
+	res.msec = 0;
+
+	bench_prepare(&res);
 
 	int result = comparing();
 	printf("benchmark finished\n");
@@ -306,6 +310,10 @@ int main()
 	} else {
 		nemu_assert(0);
 	}
+
+	bench_done(&res);
+
+	printf("total cycle %d\n",res.msec);
 
 	return 0;
 }
