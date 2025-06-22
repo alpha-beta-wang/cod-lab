@@ -104,14 +104,14 @@ void convolution()
 
 
 	//TODO: Please add your implementation here
-	unsigned padded_input_w = input_fm_w + pad_len;// 填充后输入宽度
-	unsigned padded_input_h = input_fm_h + pad_len;// 填充后输入高度
+	// unsigned padded_input_w = input_fm_w + pad_len;// 填充后输入宽度
+	// unsigned padded_input_h = input_fm_h + pad_len;// 填充后输入高度
 	// short *padded_input = (short*)malloc(padded_input_w * padded_input_h * sizeof(short));
-	short padded_input[padded_input_w * padded_input_h];
-	// memset(padded_input, 0, sizeof(padded_input)); // 初始化
-	for (int i = 0; i < padded_input_w * padded_input_h; i++) {
-		padded_input[i] = 0; // 初始化
-	}
+	// short padded_input[padded_input_w * padded_input_h];
+	// // memset(padded_input, 0, sizeof(padded_input)); // 初始化
+	// for (int i = 0; i < padded_input_w * padded_input_h; i++) {
+	// 	padded_input[i] = 0; // 初始化
+	// }
 
 	unsigned in_channel = rd_size.d1; // 输入通道数
 	unsigned out_channel = wr_size.d1; // 输出通道数
@@ -124,33 +124,38 @@ void convolution()
 
 		for(unsigned o_h = 0; o_h < conv_out_h; o_h++){// 遍历输出的每一行
 			for(unsigned o_w = 0; o_w < conv_out_w; o_w++){// 遍历输出的每一列
-				int acc = bias;
+				int acc = (int)(bias << FRAC_BIT);
 
-				// 遍历输入通道
+				// // 遍历输入通道
 				for(unsigned ic = 0; ic < in_channel; ic++){
-					input_offset = ic * input_fm_h * input_fm_w; // 计算输入通道的偏移量
-					// 填充输入数据
-					for(unsigned i = 0; i < padded_input_h; i++){
-						for(unsigned j = 0; j < padded_input_w; j++){
-							if(i >= pad && i < input_fm_h + pad && j >= pad && j < input_fm_w + pad){
-								padded_input[i * padded_input_w + j] = in[input_offset + (i - pad) * input_fm_w + (j - pad)];
-							}else{
-								padded_input[i * padded_input_w + j] = 0; // 填充为0
-							}
-						}
-					}
+				// 	input_offset = ic * input_fm_h * input_fm_w; // 计算输入通道的偏移量
+				// 	// 填充输入数据
+				// 	for(unsigned i = 0; i < padded_input_h; i++){
+				// 		for(unsigned j = 0; j < padded_input_w; j++){
+				// 			if(i >= pad && i < input_fm_h + pad && j >= pad && j < input_fm_w + pad){
+				// 				padded_input[i * padded_input_w + j] = in[input_offset + (i - pad) * input_fm_w + (j - pad)];
+				// 			}else{
+				// 				padded_input[i * padded_input_w + j] = 0; // 填充为0
+				// 			}
+				// 		}
+				// 	}
 				
 
 					// 计算当前输入通道对当前输出通道贡献
 					for(unsigned wei_h = 0; wei_h < weight_size.d2; wei_h++){
 						for(unsigned wei_w = 0; wei_w < weight_size.d3; wei_w++){
-							unsigned input_w = o_w * stride + wei_w; // 计算输入数据的w坐标
-							unsigned input_h = o_h * stride + wei_h; // 计算输入数据的h坐标
+							unsigned input_w = o_w * stride + wei_w - pad; // 计算输入数据的w坐标
+							unsigned input_h = o_h * stride + wei_h - pad; // 计算输入数据的h坐标
+							if (wei_h >= 0 && wei_h < input_fm_h && wei_w >= 0 && wei_w < input_fm_w) {
+								short input_val = in[ic * input_fm_h * input_fm_w + input_h * input_fm_w + input_w];
+								unsigned weight_hw = oc * weight_channel_size + ic * weightSize + 1 + wei_h * weight_size.d3 + wei_w; // 计算权值下标
+								acc += mul(input_val, weight[weight_hw]);
+							}// 隐式边界处理，通过坐标计算和边界检查实现填充效果
 
 							short input_val = padded_input[input_h * padded_input_w + input_w]; // 读取当前位置的输入数据
 
-							unsigned weight_hw = oc * weight_channel_size + ic * weightSize + 1 + wei_h * weight_size.d3 + wei_w; // 计算权值下标
-							acc += mul(input_val, weight[weight_hw]);
+							// unsigned weight_hw = oc * weight_channel_size + ic * weightSize + 1 + wei_h * weight_size.d3 + wei_w; // 计算权值下标
+							// acc += mul(input_val, weight[weight_hw]);
 						}
 					}
 				}
@@ -202,9 +207,9 @@ void pooling()
 
 
 	//TODO: Please add your implementation here
-	short *in = (short *)addr.rd_addr;// 输入地址
+	// short *in = (short *)addr.rd_addr;// 输入地址
 
-	unsigned channels = conv_size.d1;
+	unsigned channels = wr_size.d1;
 	unsigned kernel_size = KERN_ATTR_POOL_KERN_SIZE;
 
 	for (unsigned c = 0; c < channels; ++c) {
@@ -218,7 +223,7 @@ void pooling()
 						int in_x = w * stride + kw - pad;
 
 						if (in_y >= 0 && in_y < input_fm_h && in_x >= 0 && in_x < input_fm_w) {
-							short val = in[input_offset + in_y * input_fm_w + in_x];
+							short val = out[input_offset + in_y * input_fm_w + in_x];
 							if (val > max_val) {
 								max_val = val;
 							}
