@@ -128,7 +128,7 @@ void convolution()
 
 				// // 遍历输入通道
 				for(unsigned ic = 0; ic < in_channel; ic++){
-				// 	input_offset = ic * input_fm_h * input_fm_w; // 计算输入通道的偏移量
+					input_offset = ic * input_fm_h * input_fm_w; // 计算输入通道的偏移量
 				// 	// 填充输入数据
 				// 	for(unsigned i = 0; i < padded_input_h; i++){
 				// 		for(unsigned j = 0; j < padded_input_w; j++){
@@ -147,7 +147,7 @@ void convolution()
 							unsigned input_w = o_w * stride + wei_w - pad; // 计算输入数据的w坐标
 							unsigned input_h = o_h * stride + wei_h - pad; // 计算输入数据的h坐标
 							if (wei_h >= 0 && wei_h < input_fm_h && wei_w >= 0 && wei_w < input_fm_w) {
-								short input_val = in[ic * input_fm_h * input_fm_w + input_h * input_fm_w + input_w];
+								short input_val = in[input_offset + input_h * input_fm_w + input_w];
 								unsigned weight_hw = oc * weight_channel_size + ic * weightSize + 1 + wei_h * weight_size.d3 + wei_w; // 计算权值下标
 								acc += mul(input_val, weight[weight_hw]);
 							}// 隐式边界处理，通过坐标计算和边界检查实现填充效果
