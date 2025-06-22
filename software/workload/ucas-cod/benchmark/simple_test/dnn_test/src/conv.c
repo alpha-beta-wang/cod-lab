@@ -152,7 +152,7 @@ void convolution()
 								acc += mul(input_val, weight[weight_hw]);
 							}// 隐式边界处理，通过坐标计算和边界检查实现填充效果
 
-							short input_val = padded_input[input_h * padded_input_w + input_w]; // 读取当前位置的输入数据
+							// short input_val = padded_input[input_h * padded_input_w + input_w]; // 读取当前位置的输入数据
 
 							// unsigned weight_hw = oc * weight_channel_size + ic * weightSize + 1 + wei_h * weight_size.d3 + wei_w; // 计算权值下标
 							// acc += mul(input_val, weight[weight_hw]);
