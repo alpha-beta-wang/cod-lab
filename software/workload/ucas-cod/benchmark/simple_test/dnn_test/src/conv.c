@@ -117,10 +117,10 @@ void convolution()
 	unsigned out_channel = wr_size.d1; // 输出通道数
 
 	unsigned weightSize = 1 + weight_size.d2 * weight_size.d3; // 单个卷积核的大小
-	unsigned weight_channel_size = in_channel * weightSize;// 每个通道卷积核大小
+	// unsigned weight_channel_size = in_channel * weightSize;// 每个通道卷积核大小
 
 	for(unsigned oc = 0; oc < out_channel; oc++){// 对每个输出通道
-		short bias = weight[oc * weight_channel_size];
+		short bias = weight[oc * weightSize];
 
 		for(unsigned o_h = 0; o_h < conv_out_h; o_h++){// 遍历输出的每一行
 			for(unsigned o_w = 0; o_w < conv_out_w; o_w++){// 遍历输出的每一列
@@ -148,7 +148,7 @@ void convolution()
 							unsigned input_h = o_h * stride + wei_h - pad; // 计算输入数据的h坐标
 							if (wei_h >= 0 && wei_h < input_fm_h && wei_w >= 0 && wei_w < input_fm_w) {
 								short input_val = in[input_offset + input_h * input_fm_w + input_w];
-								unsigned weight_hw = oc * weight_channel_size + ic * weightSize + 1 + wei_h * weight_size.d3 + wei_w; // 计算权值下标
+								unsigned weight_hw = oc * weightSize + ic * weightSize * rd_size.d1 + 1 + wei_h * weight_size.d3 + wei_w; // 计算权值下标
 								acc += mul(input_val, weight[weight_hw]);
 							}// 隐式边界处理，通过坐标计算和边界检查实现填充效果
 
