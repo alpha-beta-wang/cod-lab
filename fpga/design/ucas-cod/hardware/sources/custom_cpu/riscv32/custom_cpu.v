@@ -386,7 +386,7 @@ module custom_cpu(
 	);// alu module
 
 	// mul logic
-	assign mulResult = $signed(RF_raddr1) * $signed(RF_raddr2);
+	assign mulResult = RF_raddr1 * RF_raddr2;
 
 	// PC Logic
 	// wire [31:0] PCNext;
