@@ -386,7 +386,12 @@ module custom_cpu(
 	);// alu module
 
 	// mul logic
-	assign mulResult = RF_raddr1 * RF_raddr2;
+	always @(posedge clk) begin
+		if (opType[`R] && (funct3 == 3'b000 && funct7 == 7'b0000001) && state == `EX) begin
+			mulResult <= $signed(RF_rdata1) * $signed(RF_rdata2);
+		end
+	end
+	// assign mulResult = RF_raddr1 * RF_raddr2;
 
 	// PC Logic
 	// wire [31:0] PCNext;

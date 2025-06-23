@@ -248,7 +248,7 @@ module custom_cpu(
 			end
 			`EX: begin
 				// endcase
-				if (opType == `Ralu || opType == `Rsft || opType == `Rjmp || opType == `Rmov || opType == `Ical) begin
+				if (opType == `Ralu || opType == `Rsft || opType == `Rjmp || opType == `Rmov || opType == `Ical || opType == `Mul) begin
 					next_state = `WB;
 				end else if (opType == `J && opcode[0] == 1'b0) begin
 					next_state = `IF;
@@ -325,7 +325,7 @@ module custom_cpu(
 	wire [31:0] shiftResult;// shifter运算结果
 	reg [31:0] PCNext;// PC+4
 	reg [31:0] PCRt;// PC+8
-	wire [31:0] mulresult;// 乘法运算结果
+	reg [31:0] mulresult;// 乘法运算结果
 	
 	assign RF_wen = (state == `WB && opType == `Ralu) | (state == `WB && opType == `Rsft) | (state == `WB && opType == `Rmov && funct[1:0] == 2'b10 && RF_rdata2 == 0) | 
 					(state == `WB && opType == `Rmov && funct[1:0] == 2'b11 && RF_rdata2 != 0) | (state == `WB && opType == `Rjmp && funct[0] == 1'b1) |
@@ -350,7 +350,12 @@ module custom_cpu(
 	);// rf module
 
 	// mul logic
-	assign mulresult = {32{opType == `Mul}} & (RF_rdata1 * RF_rdata2);// mul result
+	always @(posedge clk) begin
+		if (opType == `Mul && state == `EX) begin
+			mulresult <= $signed(RF_rdata1) * $signed(RF_rdata2);
+		end
+	end
+	// assign mulresult = {32{opType == `Mul}} & (RF_rdata1 * RF_rdata2);// mul result
 
 	// Imme Sign Extend 用于I型指令
 	wire [31:0] immeExtend;
