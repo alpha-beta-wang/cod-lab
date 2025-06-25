@@ -27,19 +27,19 @@ module engine_core #(
 	input    clk,
 	input    rst,
 	
-	output [31:0]       src_base,
-	output [31:0]       dest_base,
-	output [31:0]       tail_ptr,
-	output [31:0]       head_ptr,
-	output [31:0]       dma_size,
-	output [31:0]       ctrl_stat,
+	output reg [31:0]   src_base,
+	output reg [31:0]   dest_base,
+	output reg [31:0]   tail_ptr,
+	output reg [31:0]   head_ptr,
+	output reg [31:0]   dma_size,
+	output reg [31:0]   ctrl_stat,
 
 	input  [31:0]	    reg_wr_data,
 	input  [ 5:0]       reg_wr_en,
   
-	output              intr,
+	output 		    intr,
   
-	output [31:0]       rd_req_addr,
+	output reg [31:0]   rd_req_addr,
 	output [ 4:0]       rd_req_len,
 	output              rd_req_valid,
 	
@@ -49,7 +49,7 @@ module engine_core #(
 	input               rd_valid,
 	output              rd_ready,
 	
-	output [31:0]       wr_req_addr,
+	output reg [31:0]   wr_req_addr,
 	output [ 4:0]       wr_req_len,
 	output              wr_req_valid,
 	input               wr_req_ready,
@@ -67,191 +67,244 @@ module engine_core #(
 	input               fifo_is_full
 );
 	// TODO: Please add your logic design here
-	// 处理器信号寄存器
-	reg [31:0] src_base_reg;
-    reg [31:0] dest_base_reg;
-    reg [31:0] tail_ptr_reg;
-    reg [31:0] head_ptr_reg;
-    reg [31:0] dma_size_reg;
-    reg [31:0] ctrl_stat_reg;
+//One-Hot code of state
+	localparam  	RD_IDLE	= 3'b001 ,
+			RD_REQ  = 3'b010 ,
+			RD = 3'b100 ,
+			WR_IDLE = 3'b001 ,
+			WR_REQ  = 3'b010 , 
+			WR = 3'b100 ;
 
-	`define IDLE 5'b00001
-	`define RD_REQ 5'b00010
-	`define RD_DATA 5'b00100
-	`define WR_REQ 5'b01000
-	`define WR_DATA 5'b10000
+//Signals of DMA control
+	wire INTR;
+	wire EN;
 
-	// 读引擎信号寄存器
-	reg [4:0] rd_state;
-    reg [31:0] rd_addr;
-    reg [31:0] rd_count;// 总共读取的数据计数
-    reg [4:0] rd_burst_len;
-    reg [31:0] rd_burst_count;// 当前突发剩余数据计数
+//Signals of State Machine
+	reg [2:0]	RD_cur_state;
+	reg [2:0]	RD_next_state;
+	reg [2:0]	WR_cur_state;
+	reg [2:0]	WR_next_state;
 
-	// 写引擎信号寄存器
-	reg [4:0] wr_state;
-    reg [31:0] wr_addr;
-    reg [31:0] wr_count;
-    reg [4:0] wr_burst_len;
-    reg [31:0] wr_burst_count;
+//Signals of burst time and count
+	wire [31:0]	burst_time;
+	wire [31:0]	burst_time_A;
+	wire [31:0]	burst_time_B;
+        wire [31:0]     last_burst_cnt;
+	reg [31:0] 	RD_burst_cnt;
+	reg [31:0]	WR_burst_cnt;
 
-    // tail_ptr完成标志
-    reg tail_ptr_done;
+//Signals of len of last burst
+	wire [4:0]	last_burst_len;
+	wire [4:0]	last_burst_len_A;
+	wire [4:0]	last_burst_len_B;
 
-	// FIFO写控制
-	assign fifo_wen = rd_ready && rd_valid;
+//Signals of last shifter
+	reg [8:0]	last_shifter;
+
+//Singasl related to fifo rd
+	reg fifo_rden_one_clk_delay;
+
+//Deal with input from CPU
+	always @(posedge clk) begin
+		if(rst) begin
+			src_base  <= 32'b0;
+			dest_base <= 32'b0;
+			tail_ptr  <= 32'b0;
+			head_ptr  <= 32'b0;
+			dma_size  <= 32'b0;
+			ctrl_stat <= 32'b0;
+		end
+		else if(EN & WR_cur_state[1] & RD_burst_cnt == burst_time & WR_burst_cnt == burst_time) 
+		begin
+			tail_ptr 	<= tail_ptr +dma_size;
+			ctrl_stat[31]  	<= 1'b1; 
+		end
+		else begin
+			if(reg_wr_en[0])	src_base  <= reg_wr_data;
+			else if(reg_wr_en[1])	dest_base <= reg_wr_data;
+			else if(reg_wr_en[2])	tail_ptr  <= reg_wr_data;
+			else if(reg_wr_en[3])	head_ptr  <= reg_wr_data;
+			else if(reg_wr_en[4])	dma_size  <= reg_wr_data;
+			else if(reg_wr_en[5])	ctrl_stat <= reg_wr_data;
+		end
+	end
+
+//Singals of DMA enable and intr valid
+	assign intr = ctrl_stat[31];
+	assign EN   = ctrl_stat[0];
+
+//State Machine of READ
+	always @(posedge clk) begin
+		if(rst)
+			RD_cur_state <= RD_IDLE;
+		else
+			RD_cur_state <= RD_next_state;
+	end
+
+	always @(*) begin
+		case(RD_cur_state)
+			RD_IDLE: begin
+				if(EN & WR_cur_state[0] & head_ptr!=tail_ptr)
+					RD_next_state = RD_REQ;
+				else
+					RD_next_state = RD_IDLE;
+			end
+			RD_REQ: begin
+				if(rd_req_ready&rd_req_valid)		//consider RD burst cnt != burst time
+					RD_next_state = RD;
+				else if(RD_burst_cnt == burst_time)     //after last_burst
+					RD_next_state = RD_IDLE;
+				else
+					RD_next_state = RD_REQ;
+			end
+			RD: begin
+				if(rd_ready & rd_valid & rd_last)
+					RD_next_state = RD_REQ;
+				else
+					RD_next_state = RD;
+			end
+			default:
+				RD_next_state = RD_IDLE;
+		endcase
+	end
+
+//State machine of WRITE
+	always @(posedge clk) begin
+		if(rst)
+			WR_cur_state <= WR_IDLE;
+		else
+			WR_cur_state <= WR_next_state;		
+	end
+
+	always @(*) begin
+		case(WR_cur_state)
+			WR_IDLE: begin
+				if(EN & head_ptr!=tail_ptr & !fifo_is_empty)
+					WR_next_state = WR_REQ;
+				else	
+					WR_next_state = WR_IDLE;
+			end
+			WR_REQ: begin
+				if(wr_req_ready & wr_req_valid)
+					WR_next_state = WR;
+				else if(WR_burst_cnt == burst_time)
+					WR_next_state = WR_IDLE;
+				else
+					WR_next_state = WR_REQ;
+			end
+			WR: begin
+				if(wr_ready & wr_valid & wr_last)
+					WR_next_state = WR_REQ;
+				else
+					WR_next_state = WR;
+			end
+			default:
+				WR_next_state = WR_IDLE;
+		endcase
+	end
+
+//burst time and count 
+	assign burst_time_A[26:0]  = dma_size[31:5];
+	assign burst_time_A[31:27] = 5'b0;
+	assign burst_time_B[0]    = |dma_size[4:0];
+	assign burst_time_B[31:1] = 31'b0;
+	assign burst_time = burst_time_A + burst_time_B; //传输次数，burst_cnt为0至burst_time-1，相等表示传输完毕
+        assign last_burst_cnt = burst_time -1 ;
+
+	always @(posedge clk) begin
+		if(rst)
+			RD_burst_cnt <= 32'b0;
+		else if(RD_cur_state[0] & WR_cur_state[0])
+			RD_burst_cnt <= 32'b0;
+		else begin
+			if(RD_cur_state[2] & rd_ready & rd_valid & rd_last)	//the end of a burst
+				RD_burst_cnt <= RD_burst_cnt +32'b1;
+			else
+				RD_burst_cnt <= RD_burst_cnt;
+		end
+	end
+
+	always @(posedge clk) begin
+		if(rst)
+			WR_burst_cnt <= 32'b0;
+		else if(RD_cur_state[0] & WR_cur_state[0])	//zero out after a transfer
+			WR_burst_cnt <= 32'b0;
+		else begin
+			if(WR_cur_state[2] & wr_ready & wr_valid & wr_last)	//the end of a burst
+				WR_burst_cnt <= WR_burst_cnt +32'b1;
+			else
+				WR_burst_cnt <= WR_burst_cnt;
+		end
+	end
+		
+//len of burst, transmission time of 4 byte data. 
+//last_burst_len used only when dma_size[4:0] != 0, i.e. burst_time_B[0]
+	assign last_burst_len_A[2:0] = dma_size[4:2];
+	assign last_burst_len_A[4:3] = 2'b0;
+	assign last_burst_len_B[0]   = |dma_size[1:0];
+	assign last_burst_len_B[4:1] = 4'b0;
+	assign last_burst_len = last_burst_len_A + last_burst_len_B -1 ; //len is 0-7
+
+        //when req, burst_cnt is 0 - burst_time-1
+	assign rd_req_len = (burst_time_B[0] & RD_burst_cnt == last_burst_cnt) ? last_burst_len : 5'd7;
+	assign wr_req_len = (burst_time_B[0] & WR_burst_cnt == last_burst_cnt) ? last_burst_len : 5'd7;
+
+//addr of READ and WRITE
+	always @(posedge clk) begin
+		if(RD_cur_state[0] & WR_cur_state[0] & head_ptr != tail_ptr)
+			rd_req_addr <= src_base + tail_ptr;
+		else if(RD_cur_state[2] & rd_ready & rd_valid & rd_last) begin
+			if(RD_burst_cnt == last_burst_cnt)
+				rd_req_addr <= rd_req_addr + dma_size[4:0];
+			else
+				rd_req_addr <= rd_req_addr + 32'd32;
+		end
+	end
+
+	always @(posedge clk) begin
+		if(RD_cur_state[0] & WR_cur_state[0] & head_ptr != tail_ptr)
+			wr_req_addr <= dest_base + tail_ptr;
+		else if(WR_cur_state[2] & wr_ready & wr_valid & wr_last) begin
+			if(WR_burst_cnt == last_burst_cnt)
+				wr_req_addr <= wr_req_addr + dma_size[4:0];
+			else
+				wr_req_addr <= wr_req_addr + 32'd32;
+		end
+	end
+
+//handshake signal of read and write
+	assign rd_req_valid = RD_cur_state[1] & ~fifo_is_full & RD_burst_cnt!=burst_time;
+	assign wr_req_valid = WR_cur_state[1] & ~fifo_is_empty & WR_burst_cnt != burst_time;
+
+	assign rd_ready = RD_cur_state[2] & ~fifo_is_full;
+	assign wr_valid = fifo_rden_one_clk_delay;
+
+	assign fifo_wen = rd_ready & rd_valid;
 	assign fifo_wdata = rd_rdata;
 
-	// 寄存器输出
-	assign   src_base = src_base_reg;
-	assign   dest_base = dest_base_reg;
-	assign   tail_ptr = tail_ptr_reg;
-	assign   head_ptr = head_ptr_reg;
-	assign   dma_size = dma_size_reg;
-	assign   ctrl_stat = ctrl_stat_reg;
-	assign   intr = ctrl_stat_reg[31];
-
-	// 读引擎输出
-	assign rd_req_addr = rd_addr;
-    assign rd_req_len = rd_burst_len;
-    assign rd_req_valid = (rd_state == `RD_REQ);
-    assign rd_ready = (rd_state == `RD_DATA) && !fifo_is_full;
-
-    // 写引擎输出
-    assign wr_req_addr = wr_addr;
-    assign wr_req_len = wr_burst_len;
-    assign wr_req_valid = (wr_state == `WR_REQ);
-    assign wr_data = fifo_rdata;
-    assign wr_valid = (wr_state == `WR_DATA);
-    assign wr_last = (wr_state == `WR_DATA) && (wr_burst_count == 1);
-    assign fifo_rden = (wr_state == `WR_DATA) && wr_ready && !fifo_is_empty;
-
+	assign fifo_rden = WR_cur_state[2] & ~fifo_is_empty & wr_ready;
 	
-    // 控制寄存器写入
-    always @(posedge clk) begin
+	assign wr_data = fifo_rdata;
+	//考虑到wr_ready中间突然拉低几个周期，fifo_rden有效时读出来的数据应当进行保存，
+	//且应当在之后wr_ready拉高的第一个周期输出，因此此时valid应当为高，不可直接用fifo_rden延后一周期实现
+	always @ (posedge clk) begin
+		if(~wr_ready)
+			fifo_rden_one_clk_delay <= fifo_rden_one_clk_delay;
+		else
+			fifo_rden_one_clk_delay <= fifo_rden;
+	end
 
-        if (rst) begin
-            src_base_reg <= 32'h0;
-            dest_base_reg <= 32'h0;
-            tail_ptr_reg <= 32'h0;
-            head_ptr_reg <= 32'h0;
-            dma_size_reg <= 32'h0;
-            // ctrl_stat_reg <= 32'h0;
-			ctrl_stat_reg[31] <= 1'b0; // 清除中断标志
-			ctrl_stat_reg[1] <= 1'b0; // 清除使能标志
-        end else begin
-            if (reg_wr_en[0]) src_base_reg <= reg_wr_data;
-            if (reg_wr_en[1]) dest_base_reg <= reg_wr_data;
-            if (reg_wr_en[2]) begin
-                tail_ptr_reg <= reg_wr_data;
-            end else if (tail_ptr_done) begin
-                tail_ptr_reg <= tail_ptr_reg + dma_size_reg;//(?)
-            end
-            if (reg_wr_en[3]) head_ptr_reg <= reg_wr_data;
-            if (reg_wr_en[4]) dma_size_reg <= reg_wr_data;
-            if (reg_wr_en[5]) begin
-                // 写INTR位：写0清除中断，写1无效
-                if (reg_wr_data[31] == 1'b0)
-                    ctrl_stat_reg[31] <= 1'b0;//（改）
-                // 写EN位
-                ctrl_stat_reg[0] <= reg_wr_data[0];//（？）
-            end else if (tail_ptr_done) begin
-                // 如果当前DMA操作完成，设置中断标志
-                ctrl_stat_reg[31] <= 1'b1;
-            end
-        end
-    end
+//last shifter for wr
+	always @(posedge clk) begin
+		if(wr_req_ready & wr_req_valid)
+			last_shifter <= (9'b1<<(wr_req_len+1));
+		else if(fifo_rden)
+			last_shifter <= {1'b0,last_shifter[8:1]};
+		else
+			last_shifter <= last_shifter;
+	end
 
-	 // DMA核心控制逻辑
-    always @(posedge clk) begin
-        tail_ptr_done <= 1'b0;
-        
-        if (rst) begin
-            rd_state <= `IDLE;
-            wr_state <= `IDLE;
-            rd_addr <= 32'h0;
-            wr_addr <= 32'h0;
-            rd_count <= 32'h0;
-            wr_count <= 32'h0;
-            rd_burst_len <= 5'h0;
-            wr_burst_len <= 5'h0;
-            rd_burst_count <= 32'h0;
-            wr_burst_count <= 32'h0;
-            // ctrl_stat_reg[31] <= 1'b0; // 清除中断标志
-        end else begin
-            // 读引擎状态机
-            case (rd_state)
-                `IDLE: begin
-                    if (ctrl_stat_reg[0] && (tail_ptr_reg != head_ptr_reg) && 
-                        (rd_count < dma_size_reg) && !fifo_is_full) begin
-                        // 计算突发长度（最大8个32位字）
-                        rd_burst_len = (dma_size_reg - rd_count) >> 2; // 字节数转字数
-                        if (rd_burst_len > 8) rd_burst_len = 5'd8;
-                        rd_addr <= src_base_reg + tail_ptr_reg + rd_count;
-                        rd_burst_count <= rd_burst_len;
-                        rd_state <= `RD_REQ;
-                    end
-                end
-                
-                `RD_REQ: begin
-                    if (rd_req_ready) begin
-                        rd_state <= `RD_DATA;
-                    end
-                end
-                
-                `RD_DATA: begin
-                    if (rd_valid && rd_ready) begin
-                        rd_burst_count <= rd_burst_count - 1;
-                        if (rd_burst_count == 1) begin
-                            rd_count <= rd_count + (rd_burst_len << 2); // 更新已读字节数
-                            rd_state <= `IDLE;
-                        end
-                    end
-                end
-            endcase
-            
-            // 写引擎状态机
-            case (wr_state)
-                `IDLE: begin
-                    if (ctrl_stat_reg[0] && (tail_ptr_reg != head_ptr_reg) && 
-                        (wr_count < dma_size_reg) && !fifo_is_empty) begin
-                        // 计算突发长度（最大8个32位字）
-                        wr_burst_len = (dma_size_reg - wr_count) >> 2; // 字节数转字数
-                        if (wr_burst_len > 8) wr_burst_len = 5'd8;
-                        wr_addr <= dest_base_reg + tail_ptr_reg + wr_count;
-                        wr_burst_count <= wr_burst_len;
-                        wr_state <= `WR_REQ;
-                    end
-                end
-                
-                `WR_REQ: begin
-                    if (wr_req_ready) begin
-                        wr_state <= `WR_DATA;
-                    end
-                end
-                
-                `WR_DATA: begin
-                    if (wr_valid && wr_ready) begin
-                        wr_burst_count <= wr_burst_count - 1;
-                        if (wr_burst_count == 1) begin
-                            wr_count <= wr_count + (wr_burst_len << 2); // 更新已写字节数
-                            wr_state <= `IDLE;
-                        end
-                    end
-                end
-            endcase
-            
-            // 子缓冲区完成检测
-            if ((rd_count == dma_size_reg) && (wr_count == dma_size_reg)) begin
-                // 更新当前缓冲区完成标志
-                tail_ptr_done <= 1'b1;
-                // 重置计数器
-                rd_count <= 32'h0;
-                wr_count <= 32'h0;
-                // 设置中断标志
-                // ctrl_stat_reg[31] <= 1'b1;
-            end
-        end
-    end
+	assign wr_last = last_shifter[0];
+
+
 endmodule
-
