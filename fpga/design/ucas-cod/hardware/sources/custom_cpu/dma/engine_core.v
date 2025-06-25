@@ -145,13 +145,13 @@ module engine_core #(
             if (reg_wr_en[2]) begin
                 tail_ptr_reg <= reg_wr_data;
             end else if (tail_ptr_done) begin
-                tail_ptr_reg <= tail_ptr_reg + dma_size_reg;
+                tail_ptr_reg <= tail_ptr_reg + dma_size_reg;//(?)
             end
             if (reg_wr_en[3]) head_ptr_reg <= reg_wr_data;
             if (reg_wr_en[4]) dma_size_reg <= reg_wr_data;
             if (reg_wr_en[5]) begin
                 // 写INTR位：写0清除中断，写1无效
-                if (reg_wr_data[31] == 1'b0) 
+                if (reg_wr_data[31] == 1'b0)
                     ctrl_stat_reg[31] <= 1'b0;//（改）
                 // 写EN位
                 ctrl_stat_reg[0] <= reg_wr_data[0];//（？）
