@@ -155,7 +155,7 @@ module engine_core #(
 			ctrl_stat_reg[1] <= 1'b0; // 清除使能标志
         end else if(ctrl_stat_reg[1] & wr_state[3] & tail_ptr_done) begin
 			tail_ptr_reg  <= tail_ptr_reg + dma_size;
-			ctrl_sta_reg[31]  <= 1'b1; 
+			ctrl_stat_reg[31]  <= 1'b1; 
         end else begin
             if (reg_wr_en[0]) src_base_reg <= reg_wr_data;
             if (reg_wr_en[1]) dest_base_reg <= reg_wr_data;
@@ -185,7 +185,7 @@ module engine_core #(
 			`RD_REQ: begin
 				if(rd_req_ready & rd_req_valid)		//consider RD burst cnt != burst time
 					rd_next_state = `RD_DATA;
-				else if(rd_burst_count == burst_len - 1)     //after last_burst
+				else if(rd_burst_cnt == burst_len - 1)     //after last_burst
 					rd_next_state = `IDLE;
 				else
 					rd_next_state = `RD_REQ;
