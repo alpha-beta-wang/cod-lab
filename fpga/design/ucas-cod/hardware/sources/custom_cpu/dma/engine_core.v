@@ -153,7 +153,7 @@ module engine_core #(
             // ctrl_stat_reg <= 32'h0;
 			ctrl_stat_reg[31] <= 1'b0; // 清除中断标志
 			ctrl_stat_reg[1] <= 1'b0; // 清除使能标志
-        else if(ctrl_stat_reg[1] & wr_state[3] & tail_ptr_done) begin
+        end else if(ctrl_stat_reg[1] & wr_state[3] & tail_ptr_done) begin
 			tail_ptr_reg  <= tail_ptr_reg + dma_size;
 			ctrl_stat[31]  <= 1'b1; 
         end else begin
