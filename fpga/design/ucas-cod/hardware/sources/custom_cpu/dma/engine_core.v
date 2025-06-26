@@ -92,7 +92,7 @@ module engine_core #(
     reg [31:0] rd_addr;
     // reg [31:0] rd_count;// 总共读取的数据计数
     // reg [4:0] rd_burst_len;
-    reg [31:0] rd_burst_count;// 突发计数
+    reg [31:0] rd_burst_cnt;// 突发计数
 
 	// 写引擎信号寄存器
 	reg [4:0] wr_state;
@@ -100,7 +100,7 @@ module engine_core #(
     reg [31:0] wr_addr;
     // reg [31:0] wr_count;
     // reg [4:0] wr_burst_len;
-    reg [31:0] wr_burst_count;
+    reg [31:0] wr_burst_cnt;
     reg [8:0] wr_last_cnt;// 生成last信号用的计数器
 
     // tail_ptr完成标志
@@ -122,17 +122,17 @@ module engine_core #(
 	// 读引擎输出
 	assign rd_req_addr = rd_addr;
     assign rd_req_len = ((|dma_size_reg[4:0]) & rd_burst_cnt == burst_len - 1) ? last_burst_len : 5'd7;
-    assign rd_req_valid = (rd_state == `RD_REQ) & !fifo_is_full & (rd_burst_count != burst_len - 1);
+    assign rd_req_valid = (rd_state == `RD_REQ) & !fifo_is_full & (rd_burst_cnt != burst_len - 1);
     assign rd_ready = (rd_state == `RD_DATA) && !fifo_is_full;
 
     // 写引擎输出
     assign wr_req_addr = wr_addr;
     assign wr_req_len = ((|dma_size_reg[4:0]) & wr_burst_cnt == burst_len - 1) ? last_burst_len : 5'd7;// (?)
-    assign wr_req_valid = (wr_state == `WR_REQ) & !fifo_is_empty & (wr_burst_count != burst_len - 1);
+    assign wr_req_valid = (wr_state == `WR_REQ) & !fifo_is_empty & (wr_burst_cnt != burst_len - 1);
     assign wr_data = fifo_rdata;
     // assign wr_valid = (wr_state == `WR_DATA);//(?)
     assign wr_valid = fifo_rden_sig_delay; // 使用延迟的fifo_rden信号来对齐wr_valid，处理背压
-    // assign wr_last = (wr_state == `WR_DATA) && (wr_burst_count == 1);// (?)
+    // assign wr_last = (wr_state == `WR_DATA) && (wr_burst_cnt == 1);// (?)
     assign wr_last = wr_last_cnt[0];
     assign fifo_rden = (wr_state == `WR_DATA) && wr_ready && !fifo_is_empty;
 
@@ -155,7 +155,7 @@ module engine_core #(
 			ctrl_stat_reg[1] <= 1'b0; // 清除使能标志
         end else if(ctrl_stat_reg[1] & wr_state[3] & tail_ptr_done) begin
 			tail_ptr_reg  <= tail_ptr_reg + dma_size;
-			ctrl_stat[31]  <= 1'b1; 
+			ctrl_sta_reg[31]  <= 1'b1; 
         end else begin
             if (reg_wr_en[0]) src_base_reg <= reg_wr_data;
             if (reg_wr_en[1]) dest_base_reg <= reg_wr_data;
@@ -177,10 +177,10 @@ module engine_core #(
     always @(*) begin
 		case(rd_state)
 			`IDLE: begin
-				if(EN & WR_cur_state[0] & head_ptr!=tail_ptr)
+				if(ctrl_stat_reg[0] & wr_state[0] & head_ptr!=tail_ptr)
 					rd_next_state = `RD_REQ;
 				else
-					rd_next_state = `RD_IDLE;
+					rd_next_state = `IDLE;
 			end
 			`RD_REQ: begin
 				if(rd_req_ready & rd_req_valid)		//consider RD burst cnt != burst time
@@ -212,7 +212,7 @@ module engine_core #(
 	always @(*) begin
 		case(wr_state)
 			`IDLE: begin
-				if(ctrl_stat[0] & head_ptr != tail_ptr & !fifo_is_empty)
+				if(ctrl_stat_reg[0] & head_ptr != tail_ptr & !fifo_is_empty)
 					wr_next_state = `WR_REQ;
 				else	
 					wr_next_state = `IDLE;
