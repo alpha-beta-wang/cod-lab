@@ -112,14 +112,14 @@ void convolution()
 	unsigned weightSize = 1 + weight_size.d2 * weight_size.d3; // 单个卷积核的大小
 	unsigned weight_channel_size = in_channel * weightSize;// 每个输出通道卷积核组大小
 
-	int acc;
+	// int acc;
 
 	for(unsigned oc = 0; oc < out_channel; oc++){// 对每个输出通道
 		short bias = weight[oc * weight_channel_size];
 
 		for(unsigned o_h = 0; o_h < conv_out_h; o_h++){// 遍历输出的每一行
 			for(unsigned o_w = 0; o_w < conv_out_w; o_w++){// 遍历输出的每一列
-				// int acc = 0;
+				int acc = 0;
 				out[output_offset] = bias;
 
 				// 遍历输入通道
@@ -130,7 +130,7 @@ void convolution()
 					for(unsigned wei_h = 0; wei_h < weight_size.d2; wei_h++){
 						for(unsigned wei_w = 0; wei_w < weight_size.d3; wei_w++){
 
-							acc = 0; // 初始化累加器
+							// acc = 0; // 初始化累加器
 
 							unsigned input_w = o_w * stride + wei_w - pad; // 计算输入数据的w坐标
 							unsigned input_h = o_h * stride + wei_h - pad; // 计算输入数据的h坐标
