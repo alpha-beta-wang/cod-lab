@@ -308,7 +308,7 @@ module custom_cpu(
 					  {5{opType[`Ijmp]}} & rd | {5{opType[`Iload]}} & rd;// RF_waddr Generating
 	assign RF_wdata = {32{opType[`R] && funct3 != 3'b001 && funct3 != 3'b101}} & aluResult | 
 					  {32{opType[`R] && (funct3 == 3'b001 || funct3 == 3'b101)}} & shiftResult | 
-					  {32{opType[`R] && (funct3 == 3'b000 && funct7 == 7'b0000001)}} & mulResult |
+					  {32{opType[`R] && funct7 == 7'b0000001}} & mulResult |
 					  {32{opType[`Ical] && funct3 != 3'b001 && funct3 != 3'b101}} & aluResult | 
 					  {32{opType[`Ical] && (funct3 == 3'b001 || funct3 == 3'b101)}} & shiftResult | 
 					  {32{opType[`U] && opcode[5]}} & imm | {32{opType[`U] && !opcode[5]}} & aluResult | 
