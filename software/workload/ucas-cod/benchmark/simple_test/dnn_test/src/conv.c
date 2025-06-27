@@ -217,7 +217,7 @@ void pooling()
 					}
 				}
 
-				out[output_offset++] = max_val;
+				*out[c][h][w] = max_val;
 			}
 		}
 
