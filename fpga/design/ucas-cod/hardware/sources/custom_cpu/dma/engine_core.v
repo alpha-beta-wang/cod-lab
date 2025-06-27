@@ -136,10 +136,31 @@ module engine_core #(
     assign wr_last = wr_last_cnt[0];
     assign fifo_rden = (wr_state == `WR_DATA) && wr_ready && !fifo_is_empty;
 
-    // 计算突发长度
-    assign burst_len = (dma_size_reg >> 5) + {32{31'b0 , |dma_size_reg[4:0]}};
-    // 最后一次突发特殊处理
-    assign last_burst_len = {2'b0, dma_size_reg[4:2]} + {4'b0, |dma_size_reg[1:0]} - 1; // 最后一次突发长度，此处-1是因为下标从0开始
+    // // 计算突发长度
+    // assign burst_len = (dma_size_reg >> 5) + {32{31'b0 , |dma_size_reg[4:0]}};
+    // // 最后一次突发特殊处理
+    // assign last_burst_len = {2'b0, dma_size_reg[4:2]} + {4'b0, |dma_size_reg[1:0]} - 1; // 最后一次突发长度，此处-1是因为下标从0开始
+	// 计算突发长度和最后一次突发
+	assign burst_len = (dma_size_reg + 31) >> 5;  // ceil(dma_size/32)
+	assign last_burst_len = (dma_size_reg[4:0] == 0) ? 5'd7 : 
+						((dma_size_reg[4:0] + 3) >> 2) - 1;
+
+	// 测试用代码
+	reg transfer_done;
+	always @(posedge clk) begin
+		if (rst) begin
+			transfer_done <= 0;
+		end else begin
+			// 当最后一次写突发完成且是最后一个beat时
+			if (wr_state == `WR_DATA && wr_ready && wr_valid && wr_last && 
+				(wr_burst_cnt == burst_len - 1)) begin
+				transfer_done <= 1'b1;
+			end else if (reg_wr_en[2] || reg_wr_en[5]) begin // 寄存器更新时清除
+				transfer_done <= 1'b0;
+			end
+		end
+	end
+
 	
     // 控制寄存器写入
     always @(posedge clk) begin
@@ -153,7 +174,8 @@ module engine_core #(
             // ctrl_stat_reg <= 32'h0;
 			ctrl_stat_reg[31] <= 1'b0; // 清除中断标志
 			ctrl_stat_reg[1] <= 1'b0; // 清除使能标志
-        end else if(ctrl_stat_reg[1] & wr_state[3] & (rd_burst_cnt == burst_len) & (wr_burst_cnt == burst_len)) begin
+        // end else if(ctrl_stat_reg[1] & wr_state[3] & (rd_burst_cnt == burst_len) & (wr_burst_cnt == burst_len)) begin
+		end else if (transfer_done) begin
 			tail_ptr_reg  <= tail_ptr_reg + dma_size;
 			ctrl_stat_reg[31]  <= 1'b1; 
         end else begin
@@ -177,7 +199,7 @@ module engine_core #(
     always @(*) begin
 		case(rd_state)
 			`IDLE: begin
-				if(ctrl_stat_reg[0] & rd_state[0] & head_ptr!=tail_ptr)// (?)
+				if(ctrl_stat_reg[0] & head_ptr!=tail_ptr & !fifo_is_full)// (?)
 					rd_next_state = `RD_REQ;
 				else
 					rd_next_state = `IDLE;
@@ -191,7 +213,7 @@ module engine_core #(
 					rd_next_state = `RD_REQ;
 			end
 			`RD_DATA: begin
-				if(rd_ready & rd_valid & rd_last)
+				if(rd_valid & rd_last & !fifo_is_full)
 					rd_next_state = `RD_REQ;
 				else
 					rd_next_state = `RD_DATA;
