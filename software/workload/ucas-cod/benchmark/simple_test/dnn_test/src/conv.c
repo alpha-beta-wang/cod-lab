@@ -131,7 +131,7 @@ void convolution()
 							unsigned input_w = o_w * stride + wei_w - pad; // 计算输入数据的w坐标
 							unsigned input_h = o_h * stride + wei_h - pad; // 计算输入数据的h坐标
 
-							if (wei_h >= 0 && wei_h < input_fm_h && wei_w >= 0 && wei_w < input_fm_w) {
+							if (input_h >= 0 && input_h < input_fm_h && input_w >= 0 && input_w < input_fm_w) {
 
 								short input_val = in[input_offset + input_h * input_fm_w + input_w];
 								unsigned weight_hw = oc * weight_channel_size + ic * weightSize + 1 + wei_h * weight_size.d3 + wei_w; // 计算权值下标
@@ -140,13 +140,14 @@ void convolution()
 							}// 隐式边界处理，通过坐标计算和边界检查实现填充效果
 						}
 					}
-					// out[output_offset++] += ((short)(acc>>FRAC_BIT)&0x7fff)|((short)(acc>>16)&0x8000); // 转换为定点数格式
+					out[output_offset] += ((short)(acc>>FRAC_BIT)&0x7fff)|((short)(acc>>16)&0x8000); // 转换为定点数格式
 					
 				}
 				// out[output_offset++] += acc >> FRAC_BIT; // 右移保留固定小数位
-				out[output_offset++] += ((short)(acc>>FRAC_BIT)&0x7fff)|((short)(acc>>16)&0x8000); // 转换为定点数格式
-
+				// out[output_offset] += ((short)(acc>>FRAC_BIT)&0x7fff)|((short)(acc>>16)&0x8000); // 转换为定点数格式
+				output_offset++; // 更新输出偏移量
 			}
+			
 		}
 		// output_offset += conv_out_h * conv_out_w; // 更新输出偏移量
 	}
