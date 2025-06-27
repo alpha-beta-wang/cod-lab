@@ -153,7 +153,7 @@ module engine_core #(
             // ctrl_stat_reg <= 32'h0;
 			ctrl_stat_reg[31] <= 1'b0; // 清除中断标志
 			ctrl_stat_reg[1] <= 1'b0; // 清除使能标志
-        end else if(ctrl_stat_reg[1] & wr_state[3] & tail_ptr_done) begin
+        end else if(ctrl_stat_reg[1] & wr_state[3] & (rd_burst_cnt == burst_len) & (wr_burst_cnt == burst_len)) begin
 			tail_ptr_reg  <= tail_ptr_reg + dma_size;
 			ctrl_stat_reg[31]  <= 1'b1; 
         end else begin
@@ -177,7 +177,7 @@ module engine_core #(
     always @(*) begin
 		case(rd_state)
 			`IDLE: begin
-				if(ctrl_stat_reg[0] & wr_state[0] & head_ptr!=tail_ptr)
+				if(ctrl_stat_reg[0] & rd_state[0] & head_ptr!=tail_ptr)// (?)
 					rd_next_state = `RD_REQ;
 				else
 					rd_next_state = `IDLE;
@@ -185,7 +185,7 @@ module engine_core #(
 			`RD_REQ: begin
 				if(rd_req_ready & rd_req_valid)		//consider RD burst cnt != burst time
 					rd_next_state = `RD_DATA;
-				else if(rd_burst_cnt == burst_len - 1)     //after last_burst
+				else if(rd_burst_cnt == burst_len)     //after last_burst
 					rd_next_state = `IDLE;
 				else
 					rd_next_state = `RD_REQ;
@@ -220,7 +220,7 @@ module engine_core #(
 			`WR_REQ: begin
 				if(wr_req_ready & wr_req_valid)
 					wr_next_state = `WR_DATA;
-				else if(wr_burst_cnt == burst_len - 1)
+				else if(wr_burst_cnt == burst_len)
 					wr_next_state = `IDLE;
 				else
 					wr_next_state = `WR_REQ;
