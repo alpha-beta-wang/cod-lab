@@ -199,6 +199,7 @@ void pooling()
 
 	for (unsigned c = 0; c < channels; ++c) {
 		input_offset = c* input_fm_w * input_fm_h;
+		output_offset = c * pool_out_w * pool_out_h;
 		for (unsigned h = 0; h < pool_out_h; ++h) {
 			for (unsigned w = 0; w < pool_out_w; ++w) {
 
@@ -217,7 +218,7 @@ void pooling()
 					}
 				}
 
-				(*out)[c][h][w] = max_val;
+				out[output_offset + h * pool_out_w + w] = max_val;
 			}
 		}
 
