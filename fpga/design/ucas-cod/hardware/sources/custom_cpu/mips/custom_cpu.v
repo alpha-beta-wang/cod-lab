@@ -307,8 +307,10 @@ module custom_cpu(
 			whe_intr_valid <= 1'b1;
 		end else if (state == `INTR) begin
 			whe_intr_valid <= 1'b0;
-		end else if (opType == `Eret) begin
+		end else if (opType == `Eret && state == `EX) begin
 			whe_intr_valid <= 1'b1;
+		end else begin
+			whe_intr_valid <= whe_intr_valid;
 		end
 	end
 
@@ -459,7 +461,7 @@ module custom_cpu(
 					  (opType == `Ibranch && state == `EX) ? PCNext + PCOffset :
 					  (opType == `REGIMM && state == `EX) ? PCNext + PCOffset :
 					  (state == `INTR) ? 32'h00000100 :
-					  (opType == `Eret && state == `ID) ? EPC :
+					  (opType == `Eret && state == `EX) ? EPC :
 					  (opType != `Rjmp && opType != `J && opType != `Ibranch && opType != `Eret && state == `ID) ? PCNext + PCOffset : 
 					  PC;
 		end
