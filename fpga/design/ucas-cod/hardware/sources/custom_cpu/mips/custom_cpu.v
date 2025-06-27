@@ -256,6 +256,8 @@ module custom_cpu(
 					next_state = `WB;
 				end else if (opType == `REGIMM || opType == `Ibranch) begin
 					next_state = `IF;
+				end else if (opType == `Eret) begin
+					next_state = `IF;
 				end else if (opType == `ImemR) begin
 					next_state = `LD;
 				end else if (opType == `ImemW) begin
