@@ -129,6 +129,7 @@ void convolution()
 					// 计算当前输入通道对当前输出通道贡献
 					for(unsigned wei_h = 0; wei_h < weight_size.d2; wei_h++){
 						for(unsigned wei_w = 0; wei_w < weight_size.d3; wei_w++){
+
 							acc = 0; // 初始化累加器
 
 							unsigned input_w = o_w * stride + wei_w - pad; // 计算输入数据的w坐标
@@ -143,8 +144,8 @@ void convolution()
 							}// 隐式边界处理，通过坐标计算和边界检查实现填充效果
 						}
 					}
-					// out[output_offset] += ((short)(acc>>FRAC_BIT)&0x7fff)|((short)(acc>>16)&0x8000); // 转换为定点数格式
-					out[output_offset] += acc >> FRAC_BIT; // 右移保留固定小数位
+					out[output_offset] += ((short)(acc>>FRAC_BIT)&0x7fff)|((short)(acc>>16)&0x8000); // 转换为定点数格式
+					// out[output_offset] += acc >> FRAC_BIT; // 右移保留固定小数位
 					
 				}
 				// out[output_offset++] += acc >> FRAC_BIT; // 右移保留固定小数位
