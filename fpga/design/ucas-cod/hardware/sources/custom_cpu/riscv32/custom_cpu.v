@@ -434,7 +434,7 @@ module custom_cpu(
 	assign PC = PC_reg;
 
 	// mem control
-	assign Address = {32{opType[`Iload]}} & aluResult | (({32{opType[`S]}} & aluResult) & 32'hFFFFFFFC); 
+	assign Address = {32{opType[`Iload]}} & aluResult | ({32{opType[`S]}} & aluResult); 
 	
 	always @(posedge clk) begin
 	    if (state == `RDW && Read_data_Valid) begin	
