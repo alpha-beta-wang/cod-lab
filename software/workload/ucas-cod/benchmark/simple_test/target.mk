@@ -1,2 +1,2 @@
 
-BENCH_GROUP := dma_test
+BENCH_GROUP := hello microbench
