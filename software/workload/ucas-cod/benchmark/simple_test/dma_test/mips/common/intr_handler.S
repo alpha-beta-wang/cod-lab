@@ -25,7 +25,7 @@ intr_handler:
         nop
   # dma_buf_stat -= 子缓冲区数量
 	la 	$k0, dma_buf_stat 
-	lw 	$k1, 0($k0) 		#读取dma_buf_stat（缓冲区状态值）
+	lw 	$k1, 0($k0) 		# 读取dma_buf_stat（缓冲区状态值）
 	addi 	$k1, $k1, -1 		# 状态值减1
 	sw 	$k1, 0($k0) 		# 写回更新后的状态值
   # 存储当前cur_tail_ptr到last_tail_ptr供下次使用	
