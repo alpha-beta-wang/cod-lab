@@ -268,6 +268,19 @@ module engine_core #(
 				rd_burst_cnt <= rd_burst_cnt;
 		end
 
+        // if(rst)
+		// 	wr_burst_cnt <= 32'b0;
+		// else if(wr_state[0] && rd_state[0])
+		// 	wr_burst_cnt <= 32'b0;
+		// else begin
+		// 	if(wr_state[4] && wr_ready && wr_valid && wr_last)
+		// 		wr_burst_cnt <= wr_burst_cnt + 32'b1;
+		// 	else
+		// 		wr_burst_cnt <= wr_burst_cnt;
+		// end
+	end// 二合一
+
+    always @(posedge clk) begin
         if(rst)
 			wr_burst_cnt <= 32'b0;
 		else if(wr_state[0] && rd_state[0])
@@ -278,7 +291,7 @@ module engine_core #(
 			else
 				wr_burst_cnt <= wr_burst_cnt;
 		end
-	end// 二合一
+    end
 
     // 地址计算
     always @(posedge clk) begin
@@ -291,6 +304,17 @@ module engine_core #(
 				rd_addr <= rd_addr + 32'd32;
 		end
 
+        // if(rd_state[0] && wr_state[0] && (head_ptr_reg != tail_ptr_reg))
+		// 	wr_addr <= dest_base_reg + tail_ptr_reg;
+		// else if(wr_state[4] & wr_ready & wr_valid & wr_last) begin
+		// 	if(wr_burst_cnt == burst_len - 1)
+		// 		wr_addr <= wr_addr + dma_size[4:0];
+		// 	else
+		// 		wr_addr <= wr_addr + 32'd32;
+		// end
+	end
+
+    always @(posedge clk) begin
         if(rd_state[0] && wr_state[0] && (head_ptr_reg != tail_ptr_reg))
 			wr_addr <= dest_base_reg + tail_ptr_reg;
 		else if(wr_state[4] & wr_ready & wr_valid & wr_last) begin
@@ -299,7 +323,7 @@ module engine_core #(
 			else
 				wr_addr <= wr_addr + 32'd32;
 		end
-	end
+    end
 
     // 延迟fifo_rden信号，用于对齐wr_valid，处理背压，确保在接收方无法处理数据时，发送方能正确保持数据直至接收方准备好
     always @(posedge clk) begin
