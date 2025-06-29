@@ -3,7 +3,7 @@
 #include "mul.h"
 #include "div.h"
 #include "perf_cnt.h"
-#include <stdlib.h>
+// #include <stdlib.h>
 
 #define FRAC_BIT 10          // 定义分数位的长度为10位，用于定点数精度设置
 
