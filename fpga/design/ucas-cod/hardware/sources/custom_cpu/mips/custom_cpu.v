@@ -333,9 +333,11 @@ module custom_cpu(
 	
 	assign RF_wen = (state == `WB && opType == `Ralu) | (state == `WB && opType == `Rsft) | (state == `WB && opType == `Rmov && funct[1:0] == 2'b10 && RF_rdata2 == 0) | 
 					(state == `WB && opType == `Rmov && funct[1:0] == 2'b11 && RF_rdata2 != 0) | (state == `WB && opType == `Rjmp && funct[0] == 1'b1) |
-					(state == `WB && opType == `J && opcode[0] == 1'b1) | (state == `WB && opType == `Ical) | (state == `WB && opType == `ImemR);// RF_wen Generating
+					(state == `WB && opType == `J && opcode[0] == 1'b1) | (state == `WB && opType == `Ical) | (state == `WB && opType == `ImemR) |
+					(state == `WB && opType == `Mul);// RF_wen Generating
 	assign RF_waddr = {5{opType == `Ralu}} & rd | {5{opType == `Rsft}} & rd | {5{opType == `Rmov}} & rd | {5{(opType == `Rjmp) && (funct[0] == 1'b1)}} & rd |
-						{5{opType == `J && opcode[0] == 1'b1}} & 5'b11111 | {5{opType == `Ical}} & rt | {5{opType == `ImemR}} & rt;// RF_waddr Generating
+						{5{opType == `J && opcode[0] == 1'b1}} & 5'b11111 | {5{opType == `Ical}} & rt | {5{opType == `ImemR}} & rt |
+						{5{opType == `Mul}} & rd;// RF_waddr Generating
 	assign RF_wdata = {32{opType == `Ralu}} & aluResult | {32{opType == `Rsft}} & shiftResult | {32{opType == `Rmov}} & RF_rdata1 | 
 						{32{opType == `J && opcode[0] == 1'b1}} & PCRt | {32{opType == `Ical && opcode[3:0] != 4'b1111}} & aluResult | 
 						{32{opType == `Ical && opcode[3:0] == 4'b1111}} & {imme[15:0], 16'h0000} | 
