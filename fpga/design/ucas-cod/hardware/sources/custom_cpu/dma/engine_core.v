@@ -122,7 +122,7 @@ module engine_core #(
 	// 读引擎输出
 	assign rd_req_addr = rd_addr;
     assign rd_req_len = ((|dma_size_reg[4:0]) && (rd_burst_cnt == burst_len - 1)) ? last_burst_len : 5'd7;
-    assign rd_req_valid = (rd_state == `RD_REQ) & !fifo_is_full & (rd_burst_cnt != burst_len - 1);
+    assign rd_req_valid = (rd_state == `RD_REQ) & !fifo_is_full & (rd_burst_cnt != burst_len);
     assign rd_ready = ((rd_state == `RD_DATA) && !fifo_is_full);
 
     // 写引擎输出
@@ -196,7 +196,7 @@ module engine_core #(
     always @(*) begin
 		case(rd_state)
 			`IDLE: begin
-				if(ctrl_stat_reg[0] && wr_state[0] && (head_ptr_reg != tail_ptr_reg) && !fifo_is_full)// (& !fifo_is_full)
+				if(ctrl_stat_reg[0] && wr_state[0] && (head_ptr_reg != tail_ptr_reg))// (& !fifo_is_full)
 					rd_next_state = `RD_REQ;
 				else
 					rd_next_state = `IDLE;
@@ -262,7 +262,7 @@ module engine_core #(
 		else if(rd_state[0] && wr_state[0])
 			rd_burst_cnt <= 32'b0;
 		else begin
-			if(rd_state[2] & rd_ready & rd_valid & rd_last)	// 一次突发结束
+			if(rd_state[2] && rd_ready && rd_valid && rd_last)	// 一次突发结束
 				rd_burst_cnt <= rd_burst_cnt + 32'b1;
 			else
 				rd_burst_cnt <= rd_burst_cnt;
@@ -317,7 +317,7 @@ module engine_core #(
     always @(posedge clk) begin
         if(rd_state[0] && wr_state[0] && (head_ptr_reg != tail_ptr_reg))
 			wr_addr <= dest_base_reg + tail_ptr_reg;
-		else if(wr_state[4] & wr_ready & wr_valid & wr_last) begin
+		else if(wr_state[4] && wr_ready && wr_valid && wr_last) begin
 			if(wr_burst_cnt == burst_len - 1)
 				wr_addr <= wr_addr + dma_size[4:0];
 			else
