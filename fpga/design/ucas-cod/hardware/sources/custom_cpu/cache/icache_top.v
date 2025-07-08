@@ -98,7 +98,7 @@ module icache_top (
 				next_state = `RESP;
 			end
 			`RESP: begin
-				if (from_cpu_cache_rsp_ready) next_state = `WAIT;
+				if (from_cpu_cache_rsp_ready) next_state = `RESP;
 				else next_state = `RESP;
 			end
 			`MEM_RD: begin
