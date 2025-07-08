@@ -157,7 +157,7 @@ module custom_cpu(
 					{4{(opcode == `RType) && ({funct[5:3], funct[1] }== 4'b0010)}} & `Rjmp | {4{(opcode == `RType) && ({funct[5:3], funct[1]} == 4'b0011)}} & `Rmov |
 					{4{(opcode == `REGIMMType)}} & `REGIMM | {4{(opcode[5:1] == `JType)}} & `J | {4{(opcode[5:2] == `ITypeBran)}} & `Ibranch | 
 					{4{(opcode[5:3] == `ITypeCal)}} & `Ical | {4{(opcode[5] == `ITypeMemR)}} & `ImemR | {4{(opcode[5:3] == `ITypeMemW)}} & `ImemW | 
-					{4{(opcode == `ERET) && (rs == 5'b10000) && (funct== 6'b011000)}} & `Eret | {4{(opcode == `MUL) && (funct == 6'b000010)}} & `Mul;// opType Decode 并行产生控制信号
+					{4{(opcode == `ERET) && (funct == 6'b011000)}} & `Eret | {4{(opcode == `MUL) && (funct == 6'b000010)}} & `Mul;// opType Decode 并行产生控制信号
 
 	// perfoemance counter
 	reg [31:0] cycle_cnt;
@@ -295,7 +295,7 @@ module custom_cpu(
 	end
 
 	// valid & ready signal generating
-	assign Inst_Req_Valid = (state == `IF);
+	assign Inst_Req_Valid = (state == `IF) && (!(whe_intr_valid && intr));
 	assign Inst_Ready = (state == `INIT) || (state == `IW);
 	assign Read_data_Ready = (state == `INIT) || (state == `RDW);
 	assign MemWrite = (state == `ST);
