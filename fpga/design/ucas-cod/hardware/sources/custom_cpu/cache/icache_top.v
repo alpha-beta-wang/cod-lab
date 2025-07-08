@@ -85,7 +85,7 @@ module icache_top (
 		case (state)
 			`WAIT: begin
 				if (from_cpu_inst_req_valid) next_state = `TAG_RD;
-				else next_state = WAIT;
+				else next_state = `WAIT;
 			end
 			`TAG_RD: begin
 				if (read_hit) next_state = `CACHE_RD;
@@ -155,7 +155,7 @@ module icache_top (
 			recv_cnt <= 3'b0;
 			recv_data <= 256'b0;// 
 		end else if (state[6] && from_mem_rd_rsp_valid) begin // RECV
-			recv_data[recv_cnt * 32 + 31 : recv_cnt * 32] <= from_mem_rd_rsp_data;
+			recv_data[recv_cnt * 32 +: 32] <= from_mem_rd_rsp_data;
 			recv_cnt <= recv_cnt + 1;
 		end else if (!state[6]) begin
 			recv_cnt <= 3'b0; // 重置接收计数器
@@ -163,7 +163,7 @@ module icache_top (
 		end
 	end
 
-	assign to_mem_rd_rsp_ready = (state == RECV);
+	assign to_mem_rd_rsp_ready = (state == `RECV);
 
 	// 填充数据到缓存
 	reg [1:0] refill_cnt [`CACHE_SET-1:0];
@@ -195,7 +195,7 @@ module icache_top (
 			// inst_data <= selected_instr;
 			inst_data <= hit_block_data >> (word_offset * 32);
 		end else if (state[7]) begin // REFILL
-			inst_data <= recv_data[offset[4:2]*32 + 31 : offset[4:2]*32];
+			inst_data <= recv_data[offset[4:2]*32 +: 32];
 		end
 	end
 
