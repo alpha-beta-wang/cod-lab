@@ -106,14 +106,45 @@ module dcache_top (
 	always @(posedge clk or posedge rst) begin
 		if (rst) begin
 			// 初始化所有Valid位为0
-			valid_arr[0] <= 4'b0000; dirty_arr[0] <= 4'b0000;
-			valid_arr[1] <= 4'b0000; dirty_arr[1] <= 4'b0000;
-			valid_arr[2] <= 4'b0000; dirty_arr[2] <= 4'b0000;
-			valid_arr[3] <= 4'b0000; dirty_arr[3] <= 4'b0000;
-			valid_arr[4] <= 4'b0000; dirty_arr[4] <= 4'b0000;
-			valid_arr[5] <= 4'b0000; dirty_arr[5] <= 4'b0000;
-			valid_arr[6] <= 4'b0000; dirty_arr[6] <= 4'b0000;
-			valid_arr[7] <= 4'b0000; dirty_arr[7] <= 4'b0000;
+			valid_arr[0][0] <= 1'b0; dirty_arr[0][0] <= 1'b0;
+			valid_arr[0][1] <= 1'b0; dirty_arr[0][1] <= 1'b0;
+			valid_arr[0][2] <= 1'b0; dirty_arr[0][2] <= 1'b0;
+			valid_arr[0][3] <= 1'b0; dirty_arr[0][3] <= 1'b0;
+
+			valid_arr[1][0] <= 1'b0; dirty_arr[1][0] <= 1'b0;
+			valid_arr[1][1] <= 1'b0; dirty_arr[1][1] <= 1'b0;
+			valid_arr[1][2] <= 1'b0; dirty_arr[1][2] <= 1'b0;
+			valid_arr[1][3] <= 1'b0; dirty_arr[1][3] <= 1'b0;
+
+			valid_arr[2][0] <= 1'b0; dirty_arr[2][0] <= 1'b0;
+			valid_arr[2][1] <= 1'b0; dirty_arr[2][1] <= 1'b0;
+			valid_arr[2][2] <= 1'b0; dirty_arr[2][2] <= 1'b0;
+			valid_arr[2][3] <= 1'b0; dirty_arr[2][3] <= 1'b0;
+
+			valid_arr[3][0] <= 1'b0; dirty_arr[3][0] <= 1'b0;
+			valid_arr[3][1] <= 1'b0; dirty_arr[3][1] <= 1'b0;
+			valid_arr[3][2] <= 1'b0; dirty_arr[3][2] <= 1'b0;
+			valid_arr[3][3] <= 1'b0; dirty_arr[3][3] <= 1'b0;
+
+			valid_arr[4][0] <= 1'b0; dirty_arr[4][0] <= 1'b0;
+			valid_arr[4][1] <= 1'b0; dirty_arr[4][1] <= 1'b0;
+			valid_arr[4][2] <= 1'b0; dirty_arr[4][2] <= 1'b0;
+			valid_arr[4][3] <= 1'b0; dirty_arr[4][3] <= 1'b0;
+
+			valid_arr[5][0] <= 1'b0; dirty_arr[5][0] <= 1'b0;
+			valid_arr[5][1] <= 1'b0; dirty_arr[5][1] <= 1'b0;
+			valid_arr[5][2] <= 1'b0; dirty_arr[5][2] <= 1'b0;
+			valid_arr[5][3] <= 1'b0; dirty_arr[5][3] <= 1'b0;
+
+			valid_arr[6][0] <= 1'b0; dirty_arr[6][0] <= 1'b0;
+			valid_arr[6][1] <= 1'b0; dirty_arr[6][1] <= 1'b0;
+			valid_arr[6][2] <= 1'b0; dirty_arr[6][2] <= 1'b0;
+			valid_arr[6][3] <= 1'b0; dirty_arr[6][3] <= 1'b0;
+
+			valid_arr[7][0] <= 1'b0; dirty_arr[7][0] <= 1'b0;
+			valid_arr[7][1] <= 1'b0; dirty_arr[7][1] <= 1'b0;
+			valid_arr[7][2] <= 1'b0; dirty_arr[7][2] <= 1'b0;
+			valid_arr[7][3] <= 1'b0; dirty_arr[7][3] <= 1'b0;
 
 		end
 	end
@@ -142,7 +173,7 @@ module dcache_top (
 		case (state)
 			`WAIT: begin
 				if (from_cpu_mem_req_valid) begin
-					if (from_cpu_mem_req_addr <= `BYPASS_ADDR_LOW || from_cpu_mem_req_addr >= `BYPASS_ADDR_HIGH) begin 
+					if ((from_cpu_mem_req_addr <= `BYPASS_ADDR_LOW) || (from_cpu_mem_req_addr >= `BYPASS_ADDR_HIGH)) begin 
 						next_state = `BYPASS;
 					end else begin // 其他读请求
 						next_state = `TAG_RD;
@@ -321,7 +352,7 @@ module dcache_top (
 								 (state == `BYPASS && is_read) ? req_addr : 32'b0; // 32字节对齐
 	assign to_mem_rd_req_len = (state == `MEM_RD) ? 8'h07 : // 读取8个数据拍
 							   (state == `BYPASS && is_read) ? 8'h00 : 8'b0; // 只读一个数据拍
-	assign to_mem_rd_rsp_ready = (state == ``REFILL) || (state == `BYPASS && is_read); // 准备接收内存读取响应 （REFILL?)
+	assign to_mem_rd_rsp_ready = (state == `REFILL) || (state == `BYPASS && is_read); // 准备接收内存读取响应 （REFILL?)
 
 	// 内存写请求
 	reg  [2:0] evict_cnt; // 写回计数器
