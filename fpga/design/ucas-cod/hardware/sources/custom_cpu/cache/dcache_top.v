@@ -173,7 +173,7 @@ module dcache_top (
 		case (state)
 			`WAIT: begin
 				if (from_cpu_mem_req_valid) begin
-					if ((from_cpu_mem_req_addr <= `BYPASS_ADDR_LOW) || (from_cpu_mem_req_addr >= `BYPASS_ADDR_HIGH)) begin 
+					if ((from_cpu_mem_req_addr <= 32'h0000001F) | (from_cpu_mem_req_addr >= 32'h40000000)) begin 
 						next_state = `BYPASS;
 					end else begin // 其他读请求
 						next_state = `TAG_RD;
