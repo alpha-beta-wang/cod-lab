@@ -106,10 +106,15 @@ module dcache_top (
 	always @(posedge clk or posedge rst) begin
 		if (rst) begin
 			// 初始化所有Valid位为0
-			for (int set = 0; set < `CACHE_SET; set++) begin
-				valid[set] <= {`CACHE_WAY{1'b0}};
-				dirty[set] <= {`CACHE_WAY{1'b0}};
-			end
+			valid[0] <= 4'b0000; dirty[0] <= 4'b0000;
+			valid[1] <= 4'b0000; dirty[1] <= 4'b0000;
+			valid[2] <= 4'b0000; dirty[2] <= 4'b0000;
+			valid[3] <= 4'b0000; dirty[3] <= 4'b0000;
+			valid[4] <= 4'b0000; dirty[4] <= 4'b0000;
+			valid[5] <= 4'b0000; dirty[5] <= 4'b0000;
+			valid[6] <= 4'b0000; dirty[6] <= 4'b0000;
+			valid[7] <= 4'b0000; dirty[7] <= 4'b0000;
+
 		end
 	end
 
@@ -284,9 +289,14 @@ module dcache_top (
 	reg [1:0] replace_way [`CACHE_SET-1:0]; // 每组的替换路
 	always @ (posedge clk) begin
 		if (rst) begin
-			for (int i = 0; i < `CACHE_SET; i++) begin
-				replace_way[i] <= 2'b00; // 初始化替换路为0
-			end
+			replace_way[0] <= 2'b00;
+			replace_way[1] <= 2'b00;
+			replace_way[2] <= 2'b00;
+			replace_way[3] <= 2'b00;
+			replace_way[4] <= 2'b00;
+			replace_way[5] <= 2'b00;
+			replace_way[6] <= 2'b00;
+			replace_way[7] <= 2'b00;
 		end else if (state == `REFILL) begin
 			// if (from_mem_rd_rsp_valid && from_mem_rd_rsp_last) begin
 				// 替换当前组的路
@@ -328,7 +338,7 @@ module dcache_top (
 			evict_cnt <= evict_cnt+1;
 		else if (state!=`MEM_WR)
 			evict_cnt <= 3'd0;
-		end
+		
 	end
 
 
