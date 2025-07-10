@@ -3,33 +3,32 @@
 #include "mul.h"
 #include "div.h"
 #include "perf_cnt.h"
-// #include <stdlib.h>
 
-#define FRAC_BIT 10          // 定义分数位的长度为10位，用于定点数精度设置
+#define FRAC_BIT 10          // 分数位的长度为10位，用于定点数精度设置
 
-#define RD_ADDR 135106448    // 定义读取地址为135106448
-#define RD_SIZE_D0 1         // 定义读取数据的个数为1
-#define RD_SIZE_D1 1         // 定义读取数据的通道数为1
-#define RD_SIZE_D2 28        // 定义读取数据的第2维尺寸为28
-#define RD_SIZE_D3 28        // 定义读取数据的第3维尺寸为28
+#define RD_ADDR 135106448    // 读取地址为135106448
+#define RD_SIZE_D0 1         // 读取数据个数为1
+#define RD_SIZE_D1 1         // 读取数据的通道数为1
+#define RD_SIZE_D2 28        // 读取数据的第2维尺寸为28
+#define RD_SIZE_D3 28        // 读取数据的第3维尺寸为28
 
-#define WEIGHT_ADDR 134217728 // 定义权重矩阵（卷积核）的地址为134217728
-#define WEIGHT_SIZE_D0 20     // 定义权重矩阵的个数为20
-#define WEIGHT_SIZE_D1 1      // 定义权重矩阵的通道数为1
-#define WEIGHT_SIZE_D2 5      // 定义权重矩阵的第2维尺寸为5
-#define WEIGHT_SIZE_D3 5      // 定义权重矩阵的第3维尺寸为5
+#define WEIGHT_ADDR 134217728 // 权重矩阵（卷积核）的地址为134217728
+#define WEIGHT_SIZE_D0 20     // 权重矩阵的个数为20
+#define WEIGHT_SIZE_D1 1      // 权重矩阵的通道数为1
+#define WEIGHT_SIZE_D2 5      // 权重矩阵的第2维尺寸为5
+#define WEIGHT_SIZE_D3 5      // 权重矩阵的第3维尺寸为5
 
-#define WR_ADDR 135108240    // 定义输出数据为135108240
-#define WR_SIZE_D0 1         // 定义写入数据的个数为1
-#define WR_SIZE_D1 20        // 定义写入数据的通道数为20
-#define WR_SIZE_D2 12        // 定义写入数据的第2维尺寸为12
-#define WR_SIZE_D3 12        // 定义写入数据的第3维尺寸为12
+#define WR_ADDR 135108240    // 输出数据为135108240
+#define WR_SIZE_D0 1         // 写入数据的个数为1
+#define WR_SIZE_D1 20        // 写入数据的通道数为20
+#define WR_SIZE_D2 12        // 写入数据的第2维尺寸为12
+#define WR_SIZE_D3 12        // 写入数据的第3维尺寸为12
 
-#define KERN_ATTR_CONV_PAD 0 // 定义卷积操作的填充值为0
-#define KERN_ATTR_CONV_STRIDE 1 // 定义卷积操作的步长为1
-#define KERN_ATTR_POOL_PAD 0   // 定义池化操作的填充值为0
-#define KERN_ATTR_POOL_KERN_SIZE 2 // 定义池化操作的池化核大小为2
-#define KERN_ATTR_POOL_STRIDE 2    // 定义池化操作的步长为2
+#define KERN_ATTR_CONV_PAD 0 // 卷积操作的填充值为0
+#define KERN_ATTR_CONV_STRIDE 1 // 卷积操作的步长为1
+#define KERN_ATTR_POOL_PAD 0   // 池化操作的填充值为0
+#define KERN_ATTR_POOL_KERN_SIZE 2 // 池化操作的池化核大小为2
+#define KERN_ATTR_POOL_STRIDE 2    // 池化操作的步长为2
 
 
 //MMIO register address of DNN accelerator
@@ -122,7 +121,7 @@ void convolution()
 
 				// 遍历输入通道
 				for(unsigned ic = 0; ic < in_channel; ic++){
-					// input_offset = mul(mul(ic , input_fm_h) , input_fm_w); // 输入通道的偏移量
+					input_offset = mul(mul(ic , input_fm_h) , input_fm_w); // 输入通道的偏移量
 
 					// 计算当前输入通道对当前输出通道贡献
 					for(unsigned wei_h = 0; wei_h < weight_size.d2; wei_h++){
@@ -142,7 +141,6 @@ void convolution()
 					}
 					out[output_offset] += ((short)(acc>>FRAC_BIT)&0x7fff)|((short)(acc>>16)&0x8000); // 转换为定点数格式
 					
-					input_offset += mul(input_fm_h , input_fm_w); // 更新输入偏移量
 				}
 
 				output_offset++; // 更新输出偏移量
@@ -197,8 +195,8 @@ void pooling()
 	unsigned kernel_size = KERN_ATTR_POOL_KERN_SIZE;
 
 	for (unsigned c = 0; c < channels; ++c) {
-		// input_offset = mul(mul(c , input_fm_w) , input_fm_h);
-		// output_offset = mul(mul(c , pool_out_w) , pool_out_h);
+		input_offset = mul(mul(c , input_fm_w) , input_fm_h);
+		output_offset = mul(mul(c , pool_out_w) , pool_out_h);
 		for (unsigned h = 0; h < pool_out_h; ++h) {
 			for (unsigned w = 0; w < pool_out_w; ++w) {
 
@@ -220,8 +218,6 @@ void pooling()
 				out[output_offset + mul(h , pool_out_w) + w] = max_val;
 			}
 		}
-		input_offset += mul(input_fm_h , input_fm_w);
-		output_offset += mul(pool_out_h , pool_out_w);
 
 	}
 }

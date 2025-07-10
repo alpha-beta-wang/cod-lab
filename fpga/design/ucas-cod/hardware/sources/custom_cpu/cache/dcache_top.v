@@ -304,19 +304,43 @@ module dcache_top (
 		if (from_cpu_mem_req_valid && from_cpu_mem_req == 1'b1) begin // 写请求
 			if (read_hit) begin
 				if (state == `TAG_RD) begin
-					data_arr[index][selected_way][offset * 8 +: 32] <= from_cpu_mem_req_wdata; // 位选择写法，写入数据
-					dirty_arr[index][selected_way] <= 1'b1; // 设置dirty
+					data_arr[index][replace_way[index]][offset * 8 +: 32] <= from_cpu_mem_req_wdata; // 位选择写法，写入数据
+					dirty_arr[index][replace_way[index]] <= 1'b1; // 设置dirty
 				end
-			end else if (state == `REFILL) begin
-				if (from_mem_rd_rsp_valid && from_mem_rd_rsp_last) begin
-					data_arr[index][selected_way] <= from_mem_rd_rsp_data; // 填充数据 （？）
-					valid_arr[index][selected_way] <= 1'b1; // 设置valid
-					tag_arr[index][selected_way] <= tag; // 更新tag
-					dirty_arr[index][selected_way] <= 1'b0; // 清除dirty位
-				end
-			end
+			end 
+			// else if (state == `REFILL) begin
+			// 	if (from_mem_rd_rsp_valid && from_mem_rd_rsp_last) begin
+			// 		data_arr[index][replace_way[index]] <= from_mem_rd_rsp_data; // 填充数据 （？）
+			// 		valid_arr[index][replace_way[index]] <= 1'b1; // 设置valid
+			// 		tag_arr[index][replace_way[index]] <= tag; // 更新tag
+			// 		dirty_arr[index][replace_way[index]] <= 1'b0; // 清除dirty位
+			// 	end
+			// end
 		end
 	end
+
+	// REFILL逻辑
+	reg [255:0] refill_data;
+	reg [2:0]   refill_cnt;
+
+	always @(posedge clk or posedge rst) begin
+		if (rst) begin
+			refill_data <= 256'b0;
+			refill_cnt  <= 3'd0;
+		end else if (state == `REFILL && from_mem_rd_rsp_valid) begin
+			refill_data[refill_cnt * 32 +: 32] <= from_mem_rd_rsp_data;
+			if (from_mem_rd_rsp_last) begin
+				data_arr[index][replace_way[index]] <= refill_data;
+				tag_arr[index][replace_way[index]] <= tag;
+				valid_arr[index][replace_way[index]] <= 1'b1;
+				dirty_arr[index][replace_way[index]] <= 1'b0;
+			end
+			refill_cnt <= refill_cnt + 1;
+		end else if (state != `REFILL) begin
+			refill_cnt <= 3'd0;
+		end
+	end
+
 
 	// 缓存替换策略实现，采用循环替换方式
 	reg [1:0] replace_way [`CACHE_SET-1:0]; // 每组的替换路
@@ -340,10 +364,15 @@ module dcache_top (
 
 	// 与cpu端口信号连接
 	assign to_cpu_mem_req_ready = (state == `WAIT); // 只有在等待状态才能接收CPU请求
-	assign to_cpu_cache_rsp_valid = (state == `CACHE_RD || state == `REFILL || state == `BYPASS) && from_cpu_cache_rsp_ready; // 只有在缓存读取状态或填充状态且命中时才有效
+	// assign to_cpu_cache_rsp_valid = (state == `CACHE_RD || state == `REFILL || state == `BYPASS) && from_cpu_cache_rsp_ready; // 只有在缓存读取状态或填充状态且命中时才有效
+	assign to_cpu_cache_rsp_valid = ((state == `CACHE_RD) || (state == `REFILL && from_mem_rd_rsp_valid && from_mem_rd_rsp_last) ||
+									(state == `BYPASS && is_read && from_mem_rd_rsp_valid && from_mem_rd_rsp_last));
+
 	
 	wire [31:0] cache_read_data;
-	assign cache_read_data = data_arr[index][selected_way][offset*8 +: 32];// （地址计算正确？）
+	wire [1:0] read_way;
+	assign read_way = (state == `REFILL) ? replace_way[index] : selected_way;
+	assign cache_read_data = data_arr[index][read_way][offset*8 +: 32];// （地址计算正确？）
 	assign to_cpu_cache_rsp_data = (state == `BYPASS) ? from_mem_rd_rsp_data : cache_read_data;
 
 	// 内存读请求
@@ -357,14 +386,33 @@ module dcache_top (
 	// 内存写请求
 	reg  [2:0] evict_cnt; // 写回计数器
 
-	assign to_mem_wr_data_valid = (state == `BYPASS && !is_read) || (state == `MEM_WR); // 旁路写请求
-	assign to_mem_wr_data = {32{state == `BYPASS}} & req_wdata | {32{state == `MEM_WR}} & data_arr[index][selected_way][evict_cnt*32 +:32]; // 直接使用CPU请求
+	reg bypass_wr_sent;
+	always @(posedge clk or posedge rst) begin
+		if (rst)
+			bypass_wr_sent <= 1'b0;
+		else if (state == `BYPASS && !is_read && to_mem_wr_data_valid && from_mem_wr_data_ready)
+			bypass_wr_sent <= 1'b1;
+		else if (state != `BYPASS)
+			bypass_wr_sent <= 1'b0;
+	end
+	assign to_mem_wr_data_valid = (state == `BYPASS && !is_read && !bypass_wr_sent) || (state == `MEM_WR);// （？）
+	// assign to_mem_wr_data_valid = (state == `BYPASS && !is_read) || (state == `MEM_WR); 
+	assign to_mem_wr_data = {32{state == `BYPASS}} & req_wdata | {32{state == `MEM_WR}} & data_arr[index][replace_way[index]][evict_cnt*32 +:32]; // 直接使用CPU请求
 	assign to_mem_wr_data_strb = {4{state == `BYPASS}} & req_wstrb | {4{state == `MEM_WR}} & 4'b1111;; // 直接使用CPU请求
 	
 	assign to_mem_wr_req_valid = (state == `MEM_WR) || (state == `BYPASS && !is_read);
-	assign to_mem_wr_req_addr = {tag_arr[index][selected_way], index, 5'b0};  // 拼接
-	assign to_mem_wr_req_len  = {8{state == `MEM_WR}} & 8'd7 | {8{state == `BYPASS}} & 8'd0;  // 写回一整个 block，或只写一个word
+	assign to_mem_wr_req_addr = {tag_arr[index][replace_way[index]], index, 5'b0};  // 拼接
+	// assign to_mem_wr_req_len  = {8{state == `MEM_WR}} & 8'd7 | {8{state == `BYPASS}} & 8'd0;  // 写回一整个 block，或只写一个word
+	assign to_mem_wr_req_len = (state == `MEM_WR) ? 8'd7 :
+                           (state == `BYPASS && !is_read) ? 8'd0 : 8'd0;
 	assign to_mem_wr_data_last  = (state == `MEM_WR && evict_cnt==3'd7) || (state == `BYPASS && !is_read);; // 写回最后一个数据拍，或旁路写请求的最后一个数据拍
+
+	always @(posedge clk) begin// 写回完成清楚dirty
+		if (state == `MEM_WR && to_mem_wr_data_valid && from_mem_wr_data_ready && evict_cnt == 3'd7) begin
+			dirty_arr[index][replace_way[index]] <= 1'b0;
+		end
+	end
+
 
 	always @(posedge clk or posedge rst) begin
 		if (rst)
@@ -373,7 +421,6 @@ module dcache_top (
 			evict_cnt <= evict_cnt+1;
 		else if (state!=`MEM_WR)
 			evict_cnt <= 3'd0;
-		
 	end
 
 
