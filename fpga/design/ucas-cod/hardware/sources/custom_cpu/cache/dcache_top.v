@@ -270,9 +270,9 @@ module dcache_top (
 	// assign to_mem_rd_req_addr = {32{state == `BYPASS}} & from_cpu_mem_req_addr; // 直接使用CPU请求
 	// assign to_mem_rd_req_len = {8{state == `BYPASS}} & 8'h00; // 只读一个数据拍
 
-	assign to_mem_wr_data_valid = (state == `BYPASS && !is_read && !to_mem_wr_data_valid); // 旁路写请求
-	assign to_mem_wr_data = {32{state == `BYPASS}} & from_cpu_mem_req_wdata; // 直接使用CPU请求
-	assign to_mem_wr_data_strb = {4{state == `BYPASS}} & from_cpu_mem_req_wstrb; // 直接使用CPU请求
+	// assign to_mem_wr_data_valid = (state == `BYPASS && !is_read && !to_mem_wr_data_valid); // 旁路写请求
+	// assign to_mem_wr_data = {32{state == `BYPASS}} & from_cpu_mem_req_wdata; // 直接使用CPU请求
+	// assign to_mem_wr_data_strb = {4{state == `BYPASS}} & from_cpu_mem_req_wstrb; // 直接使用CPU请求
 	// assign to_mem_wr_data_last = (state == `BYPASS && !is_read && !to_mem_wr_data_last); // 只写一个数据拍 (?)
 
 
@@ -360,9 +360,11 @@ module dcache_top (
 	assign to_mem_wr_data_valid = (state == `BYPASS && !is_read) || (state == `MEM_WR); // 旁路写请求
 	assign to_mem_wr_data = {32{state == `BYPASS}} & req_wdata | {32{state == `MEM_WR}} & data_arr[index][selected_way][evict_cnt*32 +:32]; // 直接使用CPU请求
 	assign to_mem_wr_data_strb = {4{state == `BYPASS}} & req_wstrb | {4{state == `MEM_WR}} & 4'b1111;; // 直接使用CPU请求
+	
+	assign to_mem_wr_req_valid = (state == `MEM_WR) || (state == `BYPASS && !is_read);
 	assign to_mem_wr_req_addr = {tag_arr[index][selected_way], index, 5'b0};  // 拼接
-	assign to_mem_wr_req_len  = {8{state == `MEM_WR}} & 8'd7 | {32{state == `BYPASS}} & 8'd0;  // 写回一整个 block，或只写一个word
-	assign to_mem_wr_data_last  = {state == `MEM_WR} & (evict_cnt==3'd7) | {state == `BYPASS} & 1'b1; // 写回最后一个数据拍，或旁路写请求的最后一个数据拍
+	assign to_mem_wr_req_len  = {8{state == `MEM_WR}} & 8'd7 | {8{state == `BYPASS}} & 8'd0;  // 写回一整个 block，或只写一个word
+	assign to_mem_wr_data_last  = (state == `MEM_WR && evict_cnt==3'd7) || (state == `BYPASS && !is_read);; // 写回最后一个数据拍，或旁路写请求的最后一个数据拍
 
 	always @(posedge clk or posedge rst) begin
 		if (rst)
