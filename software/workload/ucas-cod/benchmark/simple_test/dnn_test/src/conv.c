@@ -122,7 +122,7 @@ void convolution()
 
 				// 遍历输入通道
 				for(unsigned ic = 0; ic < in_channel; ic++){
-					input_offset = mul(mul(ic , input_fm_h) , input_fm_w); // 输入通道的偏移量
+					// input_offset = mul(mul(ic , input_fm_h) , input_fm_w); // 输入通道的偏移量
 
 					// 计算当前输入通道对当前输出通道贡献
 					for(unsigned wei_h = 0; wei_h < weight_size.d2; wei_h++){
@@ -142,6 +142,7 @@ void convolution()
 					}
 					out[output_offset] += ((short)(acc>>FRAC_BIT)&0x7fff)|((short)(acc>>16)&0x8000); // 转换为定点数格式
 					
+					input_offset += mul(input_fm_h , input_fm_w); // 更新输入偏移量
 				}
 
 				output_offset++; // 更新输出偏移量
@@ -196,8 +197,8 @@ void pooling()
 	unsigned kernel_size = KERN_ATTR_POOL_KERN_SIZE;
 
 	for (unsigned c = 0; c < channels; ++c) {
-		input_offset = mul(mul(c , input_fm_w) , input_fm_h);
-		output_offset = mul(mul(c , pool_out_w) , pool_out_h);
+		// input_offset = mul(mul(c , input_fm_w) , input_fm_h);
+		// output_offset = mul(mul(c , pool_out_w) , pool_out_h);
 		for (unsigned h = 0; h < pool_out_h; ++h) {
 			for (unsigned w = 0; w < pool_out_w; ++w) {
 
@@ -219,6 +220,8 @@ void pooling()
 				out[output_offset + mul(h , pool_out_w) + w] = max_val;
 			}
 		}
+		input_offst += mul(input_fm_h , input_fm_w);
+		output_offset += mul(pool_out_h , pool_out_w);
 
 	}
 }
