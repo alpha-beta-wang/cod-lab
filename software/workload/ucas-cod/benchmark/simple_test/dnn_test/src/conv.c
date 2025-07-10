@@ -145,19 +145,16 @@ void convolution()
 						}
 					}
 					out[output_offset] += ((short)(acc>>FRAC_BIT)&0x7fff)|((short)(acc>>16)&0x8000); // 转换为定点数格式
-					// out[output_offset] += acc >> FRAC_BIT; // 右移保留固定小数位
 					
 				}
-				// out[output_offset++] += acc >> FRAC_BIT; // 右移保留固定小数位
-				// out[output_offset] += ((short)(acc>>FRAC_BIT)&0x7fff)|((short)(acc>>16)&0x8000); // 转换为定点数格式
+
 				output_offset++; // 更新输出偏移量
 			}
 			
 		}
-		// output_offset += conv_out_h * conv_out_w; // 更新输出偏移量
+
 	}
 
-	// free(padded_input);
 
 }
 
