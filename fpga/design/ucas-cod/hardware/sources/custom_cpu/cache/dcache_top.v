@@ -85,8 +85,8 @@ module dcache_top (
 
   //TODO: Please add your D-Cache code here
 	// 地址分类常量
-    `define BYPASS_ADDR_LOW 32'h0000_001F; // 0x00-0x1F
-    `define BYPASS_ADDR_HIGH 32'h4000_0000; // I/O空间起始地址
+    `define BYPASS_ADDR_LOW 32'h0000001F; // 0x00-0x1F
+    `define BYPASS_ADDR_HIGH 32'h40000000; // I/O空间起始地址
 
 	// 地址分解
 	wire [23:0] tag;
@@ -97,10 +97,10 @@ module dcache_top (
 	assign offset = from_cpu_mem_req_addr[4:0];
 	
 	// 缓存阵列
-	reg valid_arr [`CACHE_SET][`CACHE_WAY-1:0];  // Valid位阵列 (8组x4路)
-	reg dirty_arr [`CACHE_SET][`CACHE_WAY-1:0];  // Dirty位阵列 (8组x4路)
-	reg [`TAG_LEN-1:0]   tag_arr [`CACHE_SET][`CACHE_WAY]; // Tag阵列 (8x4x24)
-	reg [`LINE_LEN-1:0]  data_arr [`CACHE_SET][`CACHE_WAY]; // Data阵列 (8x4x256)
+	reg valid_arr [`CACHE_SET-1:0][`CACHE_WAY-1:0];  // Valid位阵列 (8组x4路)
+	reg dirty_arr [`CACHE_SET-1:0][`CACHE_WAY-1:0];  // Dirty位阵列 (8组x4路)
+	reg [`TAG_LEN-1:0]   tag_arr [`CACHE_SET-1:0][`CACHE_WAY-1:0]; // Tag阵列 (8x4x24)
+	reg [`LINE_LEN-1:0]  data_arr [`CACHE_SET-1:0][`CACHE_WAY-1:0]; // Data阵列 (8x4x256)
 
 	// 复位初始化
 	always @(posedge clk or posedge rst) begin
@@ -217,7 +217,7 @@ module dcache_top (
 			end
 
 			`BYPASS: begin
-				if (bypass_read) begin
+				if (is_read) begin
 					if (bypass_read_done) next_state = `WAIT; // 旁路读请求完成
 					else next_state = `BYPASS;
 				end else begin
@@ -343,7 +343,7 @@ module dcache_top (
 	assign to_cpu_cache_rsp_valid = (state == `CACHE_RD || state == `REFILL || state == `BYPASS) && from_cpu_cache_rsp_ready; // 只有在缓存读取状态或填充状态且命中时才有效
 	
 	wire [31:0] cache_read_data;
-	assign cache_read_data = data_arr[index][hit_way][offset*8 +: 32];// （地址计算正确？）
+	assign cache_read_data = data_arr[index][selected_way][offset*8 +: 32];// （地址计算正确？）
 	assign to_cpu_cache_rsp_data = (state == `BYPASS) ? from_mem_rd_rsp_data : cache_read_data;
 
 	// 内存读请求
