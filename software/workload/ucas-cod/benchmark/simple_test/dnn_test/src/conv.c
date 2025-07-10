@@ -74,34 +74,34 @@ extern char _binary_data_result_bin_size[];
 // 卷积输出通道每个值的产生来自于该组卷积核在每个通道在对应位置对输入特征加权求和，再对每个通道求和
 void convolution()
 {
-	short *in = (short *)addr.rd_addr;         // 将读取地址转换为指向短整型的指针，指向输入数据
-	short *weight = (short *)addr.weight_addr;   // 将权重地址转换为指向短整型的指针，指向卷积核权重
-	short *out = (short *)addr.wr_addr;         // 将写入地址转换为指向短整型的指针，指向输出数据
+	short *in = (short *)addr.rd_addr;
+	short *weight = (short *)addr.weight_addr;
+	short *out = (short *)addr.wr_addr;
 
-	unsigned output_offset = 0;                   // 定义输出数据的偏移量，初始值为0
-	unsigned input_offset = 0;                    // 定义输入数据的偏移量，初始值为0
+	unsigned output_offset = 0;
+	unsigned input_offset = 0;
 
-	unsigned input_fm_w = rd_size.d3;           // 定义输入特征图的宽度
-	unsigned input_fm_h = rd_size.d2;           // 定义输入特征图的高度
+	unsigned input_fm_w = rd_size.d3;           // 输入特征图的宽度
+	unsigned input_fm_h = rd_size.d2;           // 输入特征图的高度
 
-	unsigned pad = KERN_ATTR_CONV_PAD;            // 定义卷积操作的填充值
-	unsigned pad_len = pad << 1;                  // 计算填充的总长度（左右各pad个像素）
+	unsigned pad = KERN_ATTR_CONV_PAD;            // 卷积操作的填充值
+	unsigned pad_len = pad << 1;                  // 填充总长度（左右各pad个像素）
 
-	unsigned conv_out_w = rd_size.d3 - weight_size.d3 + pad_len; // 计算卷积操作后的输出宽度
-	unsigned conv_out_h = rd_size.d2 - weight_size.d2 + pad_len; // 计算卷积操作后的输出高度
+	unsigned conv_out_w = rd_size.d3 - weight_size.d3 + pad_len; // 卷积操作后的输出宽度
+	unsigned conv_out_h = rd_size.d2 - weight_size.d2 + pad_len; // 卷积操作后的输出高度
 
-	unsigned stride = KERN_ATTR_CONV_STRIDE;      // 定义卷积操作的步长
+	unsigned stride = KERN_ATTR_CONV_STRIDE;      // 卷积操作的步长
 
-	conv_out_w = div(conv_out_w, stride);       // 根据步长计算最终的输出宽度
-	conv_out_h = div(conv_out_h, stride);       // 根据步长计算最终的输出高度
+	conv_out_w = div(conv_out_w, stride);       // 根据步长计算最终输出宽度
+	conv_out_h = div(conv_out_h, stride);       // 根据步长计算最终输出高度
 
 	conv_out_w++;                               // 输出宽度加1，考虑步长的整除情况
 	conv_out_h++;                               // 输出高度加1，考虑步长的整除情况
 
-	conv_size.d0 = wr_size.d0;                  // 设置卷积结果的第0维尺寸（可能为批量大小）
-	conv_size.d1 = wr_size.d1;                  // 设置卷积结果的第1维尺寸（可能为输出通道数）
-	conv_size.d2 = conv_out_h;                  // 设置卷积结果的第2维尺寸（输出高度）
-	conv_size.d3 = conv_out_w;                  // 设置卷积结果的第3维尺寸（输出宽度）
+	conv_size.d0 = wr_size.d0;                  // 批量大小
+	conv_size.d1 = wr_size.d1;                  // 输出通道数
+	conv_size.d2 = conv_out_h;                  // 输出高度
+	conv_size.d3 = conv_out_w;                  // 输出宽度
 
 
 	//TODO: Please add your implementation here
@@ -109,36 +109,32 @@ void convolution()
 	unsigned in_channel = rd_size.d1; // 输入通道数
 	unsigned out_channel = conv_size.d1; // 输出通道数
 
-	unsigned weightSize = 1 + weight_size.d2 * weight_size.d3; // 单个卷积核的大小
-	unsigned weight_channel_size = in_channel * weightSize;// 每个输出通道卷积核组大小
+	unsigned weightSize = 1 + mul(weight_size.d2 , weight_size.d3); // 单个卷积核的大小
+	unsigned weight_channel_size = mul(in_channel , weightSize);// 每个输出通道卷积核组大小
 
-	// int acc;
-
-	for(unsigned oc = 0; oc < out_channel; oc++){// 对每个输出通道
+	for(unsigned oc = 0; oc < out_channel; oc++){
 		short bias = weight[oc * weight_channel_size];
 
-		for(unsigned o_h = 0; o_h < conv_out_h; o_h++){// 遍历输出的每一行
-			for(unsigned o_w = 0; o_w < conv_out_w; o_w++){// 遍历输出的每一列
+		for(unsigned o_h = 0; o_h < conv_out_h; o_h++){
+			for(unsigned o_w = 0; o_w < conv_out_w; o_w++){
 				int acc = 0;
 				out[output_offset] = bias;
 
 				// 遍历输入通道
 				for(unsigned ic = 0; ic < in_channel; ic++){
-					input_offset = ic * input_fm_h * input_fm_w; // 计算输入通道的偏移量
+					input_offset = mul(mul(ic , input_fm_h) , input_fm_w); // 输入通道的偏移量
 
 					// 计算当前输入通道对当前输出通道贡献
 					for(unsigned wei_h = 0; wei_h < weight_size.d2; wei_h++){
 						for(unsigned wei_w = 0; wei_w < weight_size.d3; wei_w++){
 
-							// acc = 0; // 初始化累加器
-
-							unsigned input_w = o_w * stride + wei_w - pad; // 计算输入数据的w坐标
-							unsigned input_h = o_h * stride + wei_h - pad; // 计算输入数据的h坐标
+							unsigned input_w = mul(o_w , stride) + wei_w - pad;
+							unsigned input_h = mul(o_h , stride) + wei_h - pad;
 
 							if (input_h >= 0 && input_h < input_fm_h && input_w >= 0 && input_w < input_fm_w) {
 
-								short input_val = in[input_offset + input_h * input_fm_w + input_w];
-								unsigned weight_hw = oc * weight_channel_size + ic * weightSize + 1 + wei_h * weight_size.d3 + wei_w; // 计算权值下标
+								short input_val = in[input_offset + mul(input_h , input_fm_w) + input_w];
+								unsigned weight_hw = mul(oc , weight_channel_size) + mul(ic , weightSize) + 1 + mul(wei_h , weight_size.d3) + wei_w; // 计算权值下标
 								acc += mul(input_val, weight[weight_hw]);
 
 							}// 隐式边界处理，通过坐标计算和边界检查实现填充效果
@@ -160,27 +156,27 @@ void convolution()
 
 void pooling()
 {
-	short *out = (short *)addr.wr_addr;        // 将写入地址转换为指向短整型的指针，指向输出数据
+	short *out = (short *)addr.wr_addr;
 
-	unsigned output_offset = 0;                  // 定义输出数据的偏移量，初始值为0
-	unsigned input_offset = 0;                   // 定义输入数据的偏移量，初始值为0
+	unsigned output_offset = 0;
+	unsigned input_offset = 0;
 
-	unsigned input_fm_w = conv_size.d3;          // 定义输入特征图的宽度
-	unsigned input_fm_h = conv_size.d2;          // 定义输入特征图的高度
+	unsigned input_fm_w = conv_size.d3;          // 输入特征图宽度
+	unsigned input_fm_h = conv_size.d2;          // 输入特征图高度
 
-	unsigned pad = KERN_ATTR_POOL_PAD;           // 定义池化操作的填充值
-	unsigned pad_len = pad << 1;                 // 计算填充的总长度（左右各pad个像素）
+	unsigned pad = KERN_ATTR_POOL_PAD;           // 池化操作填充值
+	unsigned pad_len = pad << 1;                 // 计算填充总长度（左右各pad个像素）
 
-	unsigned pad_w_test = conv_size.d3 - KERN_ATTR_POOL_KERN_SIZE; // 计算在宽度方向上减去池化核大小后的值
-	unsigned pad_h_test = conv_size.d2 - KERN_ATTR_POOL_KERN_SIZE; // 计算在高度方向上减去池化核大小后的值
+	unsigned pad_w_test = conv_size.d3 - KERN_ATTR_POOL_KERN_SIZE; // 宽度方向上减去池化核大小后的值
+	unsigned pad_h_test = conv_size.d2 - KERN_ATTR_POOL_KERN_SIZE; // 高度方向上减去池化核大小后的值
 
-	unsigned pool_out_w = pad_w_test + pad_len;  // 计算池化操作后的输出宽度
-	unsigned pool_out_h = pad_h_test + pad_len;  // 计算池化操作后的输出高度
+	unsigned pool_out_w = pad_w_test + pad_len;  // 池化操作后输出宽度
+	unsigned pool_out_h = pad_h_test + pad_len;  // 池化操作后输出高度
 
-	unsigned stride = KERN_ATTR_POOL_STRIDE;     // 定义池化操作的步长
+	unsigned stride = KERN_ATTR_POOL_STRIDE;     // 池化操作步长
 
-	unsigned pad_w_test_remain = pad_w_test - mul(div(pad_w_test, stride), stride); // 计算宽度方向上剩余的不能被步长整除的部分
-	unsigned pad_h_test_remain = pad_h_test - mul(div(pad_h_test, stride), stride); // 计算高度方向上剩余的不能被步长整除的部分
+	unsigned pad_w_test_remain = pad_w_test - mul(div(pad_w_test, stride), stride); // 宽度方向上剩余的不能被步长整除的部分
+	unsigned pad_h_test_remain = pad_h_test - mul(div(pad_h_test, stride), stride); // 高度方向上剩余的不能被步长整除的部分
 
 	pool_out_w = div(pool_out_w, stride);        // 根据步长计算最终的输出宽度（整数除法）
 	pool_out_h = div(pool_out_h, stride);        // 根据步长计算最终的输出高度（整数除法）
@@ -189,31 +185,30 @@ void pooling()
 
 	if ((!pad) && (pad_w_test_remain || pad_h_test_remain)) // 如果没有填充且存在剩余部分不能被步长整除
 	{
-		pool_out_w++;                            // 输出宽度再加1
-		pool_out_h++;                            // 输出高度再加1
+		pool_out_w++;
+		pool_out_h++;
 	}
 
 
 	//TODO: Please add your implementation here
-	// short *in = (short *)addr.rd_addr;// 输入地址
 
 	unsigned channels = conv_size.d1;
 	unsigned kernel_size = KERN_ATTR_POOL_KERN_SIZE;
 
 	for (unsigned c = 0; c < channels; ++c) {
-		input_offset = c* input_fm_w * input_fm_h;
-		output_offset = c * pool_out_w * pool_out_h;
+		input_offset = mul(mul(c , input_fm_w) , input_fm_h);
+		output_offset = mul(mul(c , pool_out_w) , pool_out_h);
 		for (unsigned h = 0; h < pool_out_h; ++h) {
 			for (unsigned w = 0; w < pool_out_w; ++w) {
 
 				short max_val = -32768; // Minimum value for int16
 				for (unsigned kh = 0; kh < kernel_size; ++kh) {
 					for (unsigned kw = 0; kw < kernel_size; ++kw) {
-						int in_y = h * stride + kh - pad;
-						int in_x = w * stride + kw - pad;
+						int in_y = mul(h , stride) + kh - pad;
+						int in_x = mul(w , stride) + kw - pad;
 
 						if (in_y >= 0 && in_y < input_fm_h && in_x >= 0 && in_x < input_fm_w) {
-							short val = out[input_offset + in_y * input_fm_w + in_x];
+							short val = out[input_offset + mul(in_y , input_fm_w) + in_x];
 							if (val > max_val) {
 								max_val = val;
 							}
@@ -221,12 +216,10 @@ void pooling()
 					}
 				}
 
-				out[output_offset + h * pool_out_w + w] = max_val;
+				out[output_offset + mul(h , pool_out_w) + w] = max_val;
 			}
 		}
 
-		// input_offset += input_fm_w * input_fm_h;
-		// output_offset += pool_out_w * pool_out_h;
 	}
 }
 
