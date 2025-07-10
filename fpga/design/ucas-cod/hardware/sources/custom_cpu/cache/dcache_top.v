@@ -97,8 +97,8 @@ module dcache_top (
 	assign offset = from_cpu_mem_req_addr[4:0];
 	
 	// 缓存阵列
-	reg [`CACHE_WAY-1:0] valid_arr [`CACHE_SET];  // Valid位阵列 (8组x4路)
-	reg [`CACHE_WAY-1:0] dirty_arr [`CACHE_SET];  // Dirty位阵列 (8组x4路)
+	reg valid_arr [`CACHE_SET][`CACHE_WAY-1:0];  // Valid位阵列 (8组x4路)
+	reg dirty_arr [`CACHE_SET][`CACHE_WAY-1:0];  // Dirty位阵列 (8组x4路)
 	reg [`TAG_LEN-1:0]   tag_arr [`CACHE_SET][`CACHE_WAY]; // Tag阵列 (8x4x24)
 	reg [`LINE_LEN-1:0]  data_arr [`CACHE_SET][`CACHE_WAY]; // Data阵列 (8x4x256)
 
@@ -106,14 +106,14 @@ module dcache_top (
 	always @(posedge clk or posedge rst) begin
 		if (rst) begin
 			// 初始化所有Valid位为0
-			valid[0] <= 4'b0000; dirty[0] <= 4'b0000;
-			valid[1] <= 4'b0000; dirty[1] <= 4'b0000;
-			valid[2] <= 4'b0000; dirty[2] <= 4'b0000;
-			valid[3] <= 4'b0000; dirty[3] <= 4'b0000;
-			valid[4] <= 4'b0000; dirty[4] <= 4'b0000;
-			valid[5] <= 4'b0000; dirty[5] <= 4'b0000;
-			valid[6] <= 4'b0000; dirty[6] <= 4'b0000;
-			valid[7] <= 4'b0000; dirty[7] <= 4'b0000;
+			valid_arr[0] <= 4'b0000; dirty_arr[0] <= 4'b0000;
+			valid_arr[1] <= 4'b0000; dirty_arr[1] <= 4'b0000;
+			valid_arr[2] <= 4'b0000; dirty_arr[2] <= 4'b0000;
+			valid_arr[3] <= 4'b0000; dirty_arr[3] <= 4'b0000;
+			valid_arr[4] <= 4'b0000; dirty_arr[4] <= 4'b0000;
+			valid_arr[5] <= 4'b0000; dirty_arr[5] <= 4'b0000;
+			valid_arr[6] <= 4'b0000; dirty_arr[6] <= 4'b0000;
+			valid_arr[7] <= 4'b0000; dirty_arr[7] <= 4'b0000;
 
 		end
 	end
@@ -143,7 +143,6 @@ module dcache_top (
 			`WAIT: begin
 				if (from_cpu_mem_req_valid) begin
 					if (from_cpu_mem_req_addr <= `BYPASS_ADDR_LOW || from_cpu_mem_req_addr >= `BYPASS_ADDR_HIGH) begin 
-					// end else if (from_cpu_mem_req_addr >= `BYPASS_ADDR_LOW && from_cpu_mem_req_addr <= `BYPASS_ADDR_HIGH) begin // I/O读请求
 						next_state = `BYPASS;
 					end else begin // 其他读请求
 						next_state = `TAG_RD;
@@ -171,8 +170,11 @@ module dcache_top (
 			end
 
 			`MEM_WR: begin
-				if (to_mem_wr_data_valid && from_mem_wr_req_ready && evict_cnt == 3'd7) next_state = `MEM_READ; // 内存写请求准备好 （？）
-				else next_state = `MEM_WR;
+				if (to_mem_wr_data_valid && from_mem_wr_req_ready && evict_cnt == 3'd7)  begin
+					next_state = `MEM_RD; // 内存写请求准备好 （？）
+				end else begin 
+					next_state = `MEM_WR;
+				end
 			end	
 
 			`REFILL: begin
