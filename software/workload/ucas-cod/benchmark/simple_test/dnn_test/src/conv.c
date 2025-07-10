@@ -220,7 +220,7 @@ void pooling()
 				out[output_offset + mul(h , pool_out_w) + w] = max_val;
 			}
 		}
-		input_offst += mul(input_fm_h , input_fm_w);
+		input_offset += mul(input_fm_h , input_fm_w);
 		output_offset += mul(pool_out_h , pool_out_w);
 
 	}
