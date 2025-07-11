@@ -137,7 +137,6 @@ module engine_core #(
     assign fifo_rden = ((wr_state == `WR_DATA) && wr_ready && !fifo_is_empty);
 
     // 计算突发长度
-    // assign burst_len = (dma_size_reg >> 5) + {32{31'b0 , |dma_size_reg[4:0]}};
 	assign burst_len = {5'b00000, dma_size_reg[31:5]} + {31'b0 , (|dma_size_reg[4:0])};
     // 最后一次突发特殊处理
     assign last_burst_len = {2'b0, dma_size_reg[4:2]} + {4'b0, (|dma_size_reg[1:0])} - 1; // 最后一次突发长度，此处-1是因为下标从0开始
@@ -338,7 +337,6 @@ module engine_core #(
 		if(wr_req_ready && wr_req_valid)
 			wr_last_cnt <= (9'b1 << (wr_req_len + 1));
 		else if(fifo_rden)
-			// wr_last_cnt <= wr_last_cnt >> 1; // 每次写入数据后，计数器右移一位
 			wr_last_cnt <= {1'b0, wr_last_cnt[8:1]};
 		else
 			wr_last_cnt <= wr_last_cnt;

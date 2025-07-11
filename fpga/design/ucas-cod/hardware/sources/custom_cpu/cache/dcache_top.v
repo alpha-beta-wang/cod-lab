@@ -45,430 +45,530 @@ module dcache_top (
     input        from_mem_wr_data_ready
 );
 
-    // =========================================================================
-    // Cache Storage Arrays
-    // =========================================================================
-    reg  valid_array [0:`CACHE_WAY-1] [0:`CACHE_SET-1];
-    reg  dirty_array [0:`CACHE_WAY-1] [0:`CACHE_SET-1];
-    reg  [3:0] LRU_cnt [0:`CACHE_WAY-1] [0:`CACHE_SET-1];
-    
-    // =========================================================================
-    // Cache State Definitions
-    // =========================================================================
-    localparam [15:0] 
-        WAIT        = 16'b0000_0000_0000_0001,
-        TAG_RD      = 16'b0000_0000_0000_0010,
-        EVICT       = 16'b0000_0000_0000_0100,
-        MEM_WR      = 16'b0000_0000_0000_1000,
-        CACHE_WB    = 16'b0000_0000_0001_0000,
-        MEM_RD      = 16'b0000_0000_0010_0000,
-        RECV_MEM    = 16'b0000_0000_0100_0000,
-        REFILL      = 16'b0000_0000_1000_0000,
-        CACHE_WR    = 16'b0000_0001_0000_0000,
-        CACHE_RD    = 16'b0000_0010_0000_0000,
-        CACHE_RESP  = 16'b0000_0100_0000_0000,
-        BYPASS_RD   = 16'b0000_1000_0000_0000,
-        MEM_RESP    = 16'b0001_0000_0000_0000,
-        CPU_RECV    = 16'b0010_0000_0000_0000,
-        BYPASS_WR   = 16'b0100_0000_0000_0000,
-        CPU_WB      = 16'b1000_0000_0000_0000;
+	localparam	WAIT 	= 14'b00000000000001 ,
+			TAG_RD	= 14'b00000000000010 , 
+			EVICT	= 14'b00000000000100 ,
+			MEM_WR	= 14'b00000000001000 ,
+			TXD	= 14'b00000000010000 ,	//transmit data
+			MEM_RD	= 14'b00000000100000 ,
+			RECV	= 14'b00000001000000 ,
+			REFILL	= 14'b00000010000000 ,
+			CACHE_WR= 14'b00000100000000 ,
+			CACHE_RD= 14'b00001000000000 ,
+			RESP	= 14'b00010000000000 ,
+			BY_REQ	= 14'b00100000000000 ,
+			BY_TXD	= 14'b01000000000000 ,
+			BY_RECV	= 14'b10000000000000 ;
+	
+	reg [13:0] cur_state;
+	reg [13:0] next_state;
+	
+//signals for storage //使用位宽而非数组，便于初始化
+	reg [`CACHE_SET-1:0]	valid0 	;
+	reg [`CACHE_SET-1:0]	valid1 	;
+        reg [`CACHE_SET-1:0]	valid2 	;
+        reg [`CACHE_SET-1:0]	valid3 	;
+	reg [`CACHE_SET-1:0]	dirty0 	;
+	reg [`CACHE_SET-1:0]	dirty1 	;
+        reg [`CACHE_SET-1:0]	dirty2 	;
+        reg [`CACHE_SET-1:0]	dirty3 	;
+	
+//port related to tag_array and data_array, ignore fixed data
+        wire TagWen0;
+        wire TagWen1;
+        wire TagWen2;
+        wire TagWen3;
+        wire [`TAG_LEN-1 : 0] Tag0;
+        wire [`TAG_LEN-1 : 0] Tag1;
+        wire [`TAG_LEN-1 : 0] Tag2;
+        wire [`TAG_LEN-1 : 0] Tag3;
 
-    reg [15:0] current_state, next_state;
+        wire DataWen0;
+        wire DataWen1;
+        wire DataWen2;
+        wire DataWen3;
+        wire [`LINE_LEN-1:0] Array_Wdata;
+        wire [`LINE_LEN-1:0] Data0;
+        wire [`LINE_LEN-1:0] Data1;
+        wire [`LINE_LEN-1:0] Data2;
+        wire [`LINE_LEN-1:0] Data3;
 
-    // =========================================================================
-    // Internal Signals
-    // =========================================================================
-    reg  [31:0] Address;
-    reg  [31:0] Write_data;
-    reg  [3:0]  Write_strb;
-    reg         Mem_req;
-    
-    wire [23:0] tag;
-    wire [2:0]  index;
-    wire [4:0]  offset;
-    
-    reg  [31:0] data_recv [0:7];
-    reg  [2:0]  len;
-    reg  [31:0] data_wb;
-    reg  [31:0] data_bypass;
-    
-    wire Cacheable;
-    wire Miss;
-    wire Dirty;
-    
-    // Tag and data arrays
-    wire wen [0:`CACHE_WAY-1];
-    wire [`TAG_LEN-1:0]  tag_rdata [0:`CACHE_WAY-1];
-    wire [`LINE_LEN-1:0] data_rdata [0:`CACHE_WAY-1];
-    
-    // Hit detection
-    wire tag_hit [0:`CACHE_WAY-1];
-    wire [1:0] way_selected;
-    wire [`LINE_LEN-1:0] data_selected;
-    
-    // LRU selection
-    wire [1:0] way_LRU [0:`CACHE_SET-1];
 
-    // =========================================================================
-    // Address Decomposition
-    // =========================================================================
-    assign {tag, index, offset} = Address;
-    
-    // =========================================================================
-    // Cache Control Logic
-    // =========================================================================
-    assign Cacheable = (|from_cpu_mem_req_addr[31:5]) && 
-                      !from_cpu_mem_req_addr[31] && 
-                      !from_cpu_mem_req_addr[30];
-                      
-    assign Miss = !(tag_hit[0] || tag_hit[1] || tag_hit[2] || tag_hit[3]);
-    
-    assign Dirty = valid_array[way_LRU[index]][index] && 
-                  dirty_array[way_LRU[index]][index];
+//signal of CPU inst analysation
+	reg 		cpu_mem_rw; //0 read 1 write
+	reg [31:0]	cpu_mem_addr;
+	reg [31:0]	cpu_mem_wdata;
+	reg [3:0]	cpu_mem_wstrb;
+	wire [`CACHE_SET_WD-1:0] set;
+	wire [`TAG_LEN -1:0]	 tag;
+	wire [4:0]	offset; //block保持256bit，32byte，由于CPU所给Address最低二位为0，因此offset只可能为0,4,8,...,28
 
-    // =========================================================================
-    // State Machine
-    // =========================================================================
-    always @(posedge clk) begin
-        if (rst) current_state <= WAIT;
-        else    current_state <= next_state;
-    end
+//signals of path
+	wire bypath;
+	wire dirty; //judge whether to write back
+	
+//signals about compare result
+	wire Hit;
+	reg  Hit_tmp; //use in choosing data from cache or mem
+	
+	wire hit0;
+	wire hit1;
+	wire hit2;
+	wire hit3;
+	
+	reg  choose0; //hit way0 or replace way0
+	reg  choose1;
+	reg  choose2;
+	reg  choose3;
+	wire choose01; //use in PLRU refresh
+	
+//signals related to PLRU algorithm
+	reg [2:0] PLRU[`CACHE_SET-1:0];	//8 3bit reg: for each block, choose 1 way from 4
+	
+	wire valid;	//set high if each way is valid
+	wire way0;	
+	wire way1;
+	wire way2;
+	wire way3;
+	
+//signals of data to cpu read
+	wire [`LINE_LEN-1:0]	cache_block_data;
+	wire [ 31:0]	cache_final_data;
+	
+	wire [ 31:0]	bypath_read_data;
+	
+	reg  [`LINE_LEN-1:0]	mem_block_data;
+	wire [ 31:0]	mem_final_data;
+	
+//signals of data to cpu write
+	//note that CPU write only write in cache or mem(bypath)
+	//but write back to mem are dirty_block(8byte) or bypath(1byte)
+	wire [`LINE_LEN-1:0]	cache_modified_block;	//modify in CACHE_WR
+	wire [ 31:0]	cache_modified_final;
+	
+	//write back to mem
+	reg  [7:0]	last_shifter;	//8 bit, each bit show one byte
+	reg  [`LINE_LEN-1:0]	dirty_block_data;
+	wire [ 31:0]	bypath_write_data;
 
-    always @(*) begin
-        next_state = WAIT; // Default
+
+//state machine
+	always @(posedge clk) begin
+		if(rst)
+			cur_state <= WAIT;
+		else 
+			cur_state <= next_state;
+	end		
+	
+	always @(*) begin
+		case (cur_state)
+			WAIT: begin
+				if(from_cpu_mem_req_valid)
+					next_state = TAG_RD;
+				else
+					next_state = WAIT;
+			end
+			
+			TAG_RD: begin
+				if(bypath)
+					next_state = BY_REQ;
+				else if(cpu_mem_rw & Hit)  //write hit
+					next_state = CACHE_WR;
+				else if(~cpu_mem_rw & Hit) //read hit
+					next_state = CACHE_RD;
+				else 
+					next_state = EVICT;
+			end
+			
+			EVICT: begin
+				if(dirty)
+					next_state = MEM_WR;
+				else 
+					next_state = MEM_RD;
+			end
+			
+			MEM_WR: begin
+				if(from_mem_wr_req_ready)
+					next_state = TXD;
+				else 
+					next_state = MEM_WR;
+			end
+			
+			TXD: begin
+				if(from_mem_wr_data_ready & to_mem_wr_data_last)
+					next_state = MEM_RD;
+				else
+					next_state = TXD;
+			end
+			
+			MEM_RD: begin
+				if(from_mem_rd_req_ready)
+					next_state = RECV;
+				else
+					next_state = MEM_RD;
+			end
+			
+			RECV: begin
+				if(from_mem_rd_rsp_valid & from_mem_rd_rsp_last)
+					next_state = REFILL;
+				else
+					next_state = RECV;
+			end
+			
+			REFILL: begin
+				if(cpu_mem_rw) //write
+					next_state = CACHE_WR;
+				else 
+					next_state = CACHE_RD; 	//save a cycle than CACHE_RD
+			end
+			
+			CACHE_WR: begin
+				next_state = WAIT;
+			end
+			
+			CACHE_RD: begin
+				next_state = RESP;
+			end
+			
+			RESP: begin
+				if(from_cpu_cache_rsp_ready)
+					next_state = WAIT;
+				else
+					next_state = RESP;
+			end
+			
+			BY_REQ: begin
+				if(cpu_mem_rw & from_mem_wr_req_ready)	//write
+					next_state = BY_TXD;
+				else if(~cpu_mem_rw & from_mem_rd_req_ready) //read
+					next_state = BY_RECV;
+				else
+					next_state = BY_REQ;
+			end
+			
+			BY_TXD: begin
+				if(from_mem_wr_data_ready & to_mem_wr_data_last)
+					next_state = WAIT;
+				else
+					next_state = BY_TXD;
+			end
+			
+			BY_RECV: begin
+				if(from_mem_rd_rsp_valid & from_mem_rd_rsp_last)
+					next_state = RESP;
+				else
+					next_state = BY_RECV;
+			end
+
+			default:
+				next_state = WAIT;
+		endcase
+	end
+	
+//Analyse mem addr, compare and judge path
+	always @(posedge clk) begin
+		if(cur_state == WAIT & from_cpu_mem_req_valid)
+		begin
+			cpu_mem_rw    <= from_cpu_mem_req;
+			cpu_mem_addr  <= from_cpu_mem_req_addr;
+			cpu_mem_wdata <= from_cpu_mem_req_wdata;
+			cpu_mem_wstrb <= from_cpu_mem_req_wstrb;
+		end
+	end
+	
+	assign tag	= cpu_mem_addr[31:32-`TAG_LEN];
+	assign set	= cpu_mem_addr[4 + `CACHE_SET_WD:5];
+	assign offset	= cpu_mem_addr[4:0];
+	
+	//0x00 ~ 0x1F OR above 0x40000000
+	assign bypath 	= (~|cpu_mem_addr[31:5]) | (|cpu_mem_addr[31:30]);
+	
+	assign hit0	= valid0[set] & Tag0 == tag;
+	assign hit1	= valid1[set] & Tag1 == tag;
+	assign hit2	= valid2[set] & Tag2 == tag;
+	assign hit3	= valid3[set] & Tag3 == tag;
+	
+	assign Hit 	= hit0 | hit1 | hit2 | hit3;
+	
+//EVICT : use PLRU algorithm
+	//when some way are invalid, replace them first by order
+	//only when all 4 way are valid, use PLRU to choose
+	assign valid =  valid0[set] & valid1[set] & valid2[set] & valid3[set];
+	assign way0 = 	(valid & ~PLRU[set][1] & ~PLRU[set][0]) | 
+			(~valid0[set]);
+	assign way1 = 	(valid &  PLRU[set][1] & ~PLRU[set][0]) |
+			(valid0[set] & ~valid1[set]);
+	assign way2 = 	(valid & ~PLRU[set][2] &  PLRU[set][0]) |
+			(valid0[set] & valid1[set] & ~valid2[set]);
+	assign way3 = 	(valid &  PLRU[set][2] &  PLRU[set][0]) |
+			(valid0[set] & valid1[set] & valid2[set] & ~valid3[set]);
+	
+	//refresh PLRU
+	assign choose01 = choose0 | choose1;
+	always @(posedge clk) begin
+		if(rst) begin 
+			PLRU[0] <= 3'b0; PLRU[1] <= 3'b0; PLRU[2] <= 3'b0; PLRU[3] <= 3'b0; 
+			PLRU[4] <= 3'b0; PLRU[5] <= 3'b0; PLRU[6] <= 3'b0; PLRU[7] <= 3'b0;
+		end
+		else if (cur_state == CACHE_RD | cur_state == CACHE_WR) begin //after read or write visit
+			PLRU[set][0] <= choose01;
+			if(choose01) 
+				PLRU[set][1] <= choose0;
+			else 
+				PLRU[set][2] <= choose2;
+		end
+	end
+	
+	//judge whether to write back to MEM
+	assign dirty = 	( way0 & valid0[set] & dirty0[set] ) |
+			( way1 & valid1[set] & dirty1[set] ) |
+			( way2 & valid2[set] & dirty2[set] ) |
+			( way3 & valid3[set] & dirty3[set] ) ;
+					
+//choose logic :
+	//hit : get cache_data from which way
+	//miss: get refresh which way
+	//note the init is all 0 because of the valid init
+	always @(posedge clk) begin
+		if(cur_state == TAG_RD) // if hit, get cache data way
+		begin
+			Hit_tmp <= Hit;
+			choose0 <= hit0;
+			choose1 <= hit1;
+			choose2 <= hit2;
+			choose3 <= hit3;
+		end
+		if(cur_state == EVICT) //if miss, refresh which way, op before will be ignore
+		begin
+			choose0 <= way0;
+			choose1 <= way1;
+			choose2 <= way2;
+			choose3 <= way3;
+		end
+	end
+
+//valid / tag / data / dirty array: initialization or refresh
+	//valid array
+	always @(posedge clk) begin
+		if(rst) begin
+			valid0[`CACHE_SET-1:0] <= {`CACHE_SET{1'b0}};
+                        valid1[`CACHE_SET-1:0] <= {`CACHE_SET{1'b0}};
+                        valid2[`CACHE_SET-1:0] <= {`CACHE_SET{1'b0}};
+                        valid3[`CACHE_SET-1:0] <= {`CACHE_SET{1'b0}};
+		end
+		if(cur_state == REFILL) begin
+			if(choose0) 		valid0[set] <= 1'b1;
+			else if(choose1)	valid1[set] <= 1'b1;
+			else if(choose2)	valid2[set] <= 1'b1;
+			else if(choose3)	valid3[set] <= 1'b1;
+		end
+	end
+	//tag array : when rst, no need to refresh because valid = 0
+                //wdata is tag
+        assign TagWen0 = cur_state[7] & choose0; //REFILL
+        assign TagWen1 = cur_state[7] & choose1;
+        assign TagWen2 = cur_state[7] & choose2;
+        assign TagWen3 = cur_state[7] & choose3;
+
+	//data array
+        //读写REFILL均需更新，因为CACHE写只会进行部分更新
+        assign DataWen0 = (cur_state[7] | cur_state[8]) & choose0; //REFILL or CACHE_WR
+        assign DataWen1 = (cur_state[7] | cur_state[8]) & choose1;
+        assign DataWen2 = (cur_state[7] | cur_state[8]) & choose2;
+        assign DataWen3 = (cur_state[7] | cur_state[8]) & choose3;
+
+        assign Array_Wdata =    {`LINE_LEN{cur_state[7]}} & mem_block_data | //REFILL
+                                {`LINE_LEN{cur_state[8]}} & cache_modified_block ;
+
+	//dirty array
+	always @(posedge clk) begin
+		if (rst) begin
+                        dirty0[`CACHE_SET-1:0] <= {`CACHE_SET{1'b0}};
+                        dirty1[`CACHE_SET-1:0] <= {`CACHE_SET{1'b0}};
+                        dirty2[`CACHE_SET-1:0] <= {`CACHE_SET{1'b0}};
+                        dirty3[`CACHE_SET-1:0] <= {`CACHE_SET{1'b0}};
+		end
+		else if (cur_state == CACHE_WR) begin
+			if (choose0) 		dirty0[set] <= 1'b1;
+			else if (choose1) 	dirty1[set] <= 1'b1;
+			else if (choose2) 	dirty2[set] <= 1'b1;
+			else if (choose3) 	dirty3[set] <= 1'b1;
+		end
+		else if (cur_state == REFILL) begin //refill cache with mem data, reset dirty
+			if (choose0) 	  	dirty0[set] <= 1'b0;
+			else if (choose1) 	dirty1[set] <= 1'b0;
+			else if (choose2) 	dirty2[set] <= 1'b0;
+			else if (choose3) 	dirty3[set] <= 1'b0;
+		end
+    	end
+   
+//READ : final data to cpu  -- source : cache(hit)/mem(miss)/bypath
+	//data from cache
+	assign cache_block_data = 	( {`LINE_LEN{choose0}} & Data0 ) |
+					( {`LINE_LEN{choose1}} & Data1 ) |
+					( {`LINE_LEN{choose2}} & Data2 ) |
+					( {`LINE_LEN{choose3}} & Data3 ) ;
+	assign cache_final_data = cache_block_data[ {offset,3'b0} +: 32 ];
+	
+	//data from mem / bypath
+	assign to_mem_rd_req_addr[31:5] = cpu_mem_addr[31:5];
+	assign to_mem_rd_req_addr[4:0]	= bypath ? cpu_mem_addr[4:0] : 5'b0;
+	
+	assign to_mem_rd_req_len = {5'b0 , {3{~bypath}} }; //bypath 0 other 7
+
+	always @(posedge clk) begin
+		if((cur_state == RECV | cur_state == BY_RECV) & from_mem_rd_rsp_valid)
+			mem_block_data <= {from_mem_rd_rsp_data , mem_block_data[255:32]};
+	end	//result : {data7,...,data0} or {data,x,..,x}
+	
+	assign mem_final_data = mem_block_data[ {offset,3'b0} +: 32 ];
+	assign bypath_read_data = mem_block_data [255:224];
+	
+	//choose source
+	assign to_cpu_cache_rsp_data = 	( {32{ bypath}} & bypath_read_data)  	|
+					( {32{~bypath}} & cache_final_data) 	;
+	
+//WRITE : final data from cpu --target : cache(hit or miss) / mem(bypath)
+		//note write back to MEM is dirty block or bypath
+	//cpu write
+	assign cache_modified_final = {
+					{ ({8{cpu_mem_wstrb[3]}} & cpu_mem_wdata[31:24]) | ({8{~cpu_mem_wstrb[3]}} & cache_final_data[31:24]) },
+					{ ({8{cpu_mem_wstrb[2]}} & cpu_mem_wdata[23:16]) | ({8{~cpu_mem_wstrb[2]}} & cache_final_data[23:16]) },
+					{ ({8{cpu_mem_wstrb[1]}} & cpu_mem_wdata[15: 8]) | ({8{~cpu_mem_wstrb[1]}} & cache_final_data[15: 8]) },
+					{ ({8{cpu_mem_wstrb[0]}} & cpu_mem_wdata[ 7: 0]) | ({8{~cpu_mem_wstrb[0]}} & cache_final_data[ 7: 0]) }
+					 }; 
+	// assign cache_modified_block =   ~|offset ? {cache_block_data[`LINE_LEN-1 : 32],cache_modified_final} :   //offset =0
+        //                                 &offset  ? {cache_modified_final,cache_block_data[`LINE_LEN -33:0]} : //offset=31
+        //                                 {cache_block_data[`LINE_LEN-1 : {offset,3'b0}+8'd32],cache_modified_final,cache_block_data[{offset,3'b0}-1:0]} ;
+
+        //offset最低两位为0，即4字节对齐
+        assign cache_modified_block = 
+        {`LINE_LEN{offset[4:2]==3'b000 }} & {cache_block_data[`LINE_LEN-1 : 32],cache_modified_final} |
+        {`LINE_LEN{offset[4:2]==3'b001 }} & {cache_block_data[`LINE_LEN-1 : 64],cache_modified_final,cache_block_data[31:0]} |
+        {`LINE_LEN{offset[4:2]==3'b010 }} & {cache_block_data[`LINE_LEN-1 : 96],cache_modified_final,cache_block_data[63:0]} |
+        {`LINE_LEN{offset[4:2]==3'b011 }} & {cache_block_data[`LINE_LEN-1 : 128],cache_modified_final,cache_block_data[95:0]} |
+        {`LINE_LEN{offset[4:2]==3'b100 }} & {cache_block_data[`LINE_LEN-1 : 160],cache_modified_final,cache_block_data[127:0]} |
+        {`LINE_LEN{offset[4:2]==3'b101 }} & {cache_block_data[`LINE_LEN-1 : 192],cache_modified_final,cache_block_data[159:0]} |
+        {`LINE_LEN{offset[4:2]==3'b110 }} & {cache_block_data[`LINE_LEN-1 : 224],cache_modified_final,cache_block_data[191:0]} |
+        {`LINE_LEN{offset[4:2]==3'b111 }} & {cache_modified_final,cache_block_data[223:0]} ;
+       
+	//finally refresh to data array
+	
+	assign bypath_write_data = cpu_mem_wdata;
+	//write back to MEM 
+	assign to_mem_wr_req_addr = ( {32{bypath}} & cpu_mem_addr ) 			|
+				    ( {32{~bypath & choose0}} & {Tag0,set,5'b0} )	|
+				    ( {32{~bypath & choose1}} & {Tag1,set,5'b0} )	|
+				    ( {32{~bypath & choose2}} & {Tag2,set,5'b0} )	|
+				    ( {32{~bypath & choose3}} & {Tag3,set,5'b0} )	;
+	assign to_mem_wr_req_len = {5'b0,{3{~bypath}}};
+	
+	//use last shifter to get last signal
+	always @(posedge clk) begin
+		if(cur_state == MEM_WR | cur_state == BY_REQ) begin
+			if(bypath)
+				last_shifter <= 8'b1;
+			else
+				last_shifter <= {1'b1,7'b0};
+		end
+		else if(cur_state == TXD & from_mem_wr_data_ready) begin
+			last_shifter <= {1'b0,last_shifter[7:1]};
+		end
+	end
+	
+	//use dirty block shifter to transmit it 4byte each time
+	always @(posedge clk) begin
+		if(cur_state == MEM_WR) begin
+			dirty_block_data <= cache_block_data;
+		end
+		else if(cur_state == TXD & from_mem_wr_data_ready) begin
+			dirty_block_data <= {32'b0 , dirty_block_data[255:32]};
+		end
+	end
+	
+	assign to_mem_wr_data_last = last_shifter[0] & from_mem_wr_data_ready & to_mem_wr_data_valid;
+	assign to_mem_wr_data = ( {32{ bypath}} & bypath_write_data) 	  |
+				( {32{~bypath}} & dirty_block_data[31:0]) ;
+	//for dirty block, strb are always 4'b1111 to ensure complete data transmit
+	//for bypath , depends on input port
+	assign to_mem_wr_data_strb = {4{~bypath}} | cpu_mem_wstrb;
+
+//handshake signals related to state machine
+	assign to_cpu_mem_req_ready   = cur_state == WAIT;
+	assign to_cpu_cache_rsp_valid = cur_state == RESP;
+	
+	assign to_mem_rd_req_valid  = (cur_state == MEM_RD) | (cur_state == BY_REQ & ~cpu_mem_rw);
+	assign to_mem_rd_rsp_ready  = (cur_state == RECV) | (cur_state == BY_RECV) | (cur_state == WAIT);
+	
+	assign to_mem_wr_req_valid  = (cur_state == MEM_WR) | (cur_state == BY_REQ & cpu_mem_rw);
+	assign to_mem_wr_data_valid = (cur_state == TXD) | (cur_state == BY_TXD);
+
+//inst of tag_array and data_array
+        tag_array tag_way0(
+                .clk    (clk),
+                .waddr  (set),
+                .raddr  (set),
+                .wen    (TagWen0),
+                .wdata  (tag),
+                .rdata  (Tag0)
+        );
+        tag_array tag_way1(
+                .clk    (clk),
+                .waddr  (set),
+                .raddr  (set),
+                .wen    (TagWen1),
+                .wdata  (tag),
+                .rdata  (Tag1)
+        );
+        tag_array tag_way2(
+                .clk    (clk),
+                .waddr  (set),
+                .raddr  (set),
+                .wen    (TagWen2),
+                .wdata  (tag),
+                .rdata  (Tag2)
+        );
+        tag_array tag_way3(
+                .clk    (clk),
+                .waddr  (set),
+                .raddr  (set),
+                .wen    (TagWen3),
+                .wdata  (tag),
+                .rdata  (Tag3)
+        );
+
+        data_array data_way0(
+                .clk    (clk),
+                .waddr  (set),
+                .raddr  (set),
+                .wen    (DataWen0),
+                .wdata  (Array_Wdata),
+                .rdata  (Data0)
+        );
+        data_array data_way1(
+                .clk    (clk),
+                .waddr  (set),
+                .raddr  (set),
+                .wen    (DataWen1),
+                .wdata  (Array_Wdata),
+                .rdata  (Data1)
+        );
+        data_array data_way2(
+                .clk    (clk),
+                .waddr  (set),
+                .raddr  (set),
+                .wen    (DataWen2),
+                .wdata  (Array_Wdata),
+                .rdata  (Data2)
+        );
+        data_array data_way3(
+                .clk    (clk),
+                .waddr  (set),
+                .raddr  (set),
+                .wen    (DataWen3),
+                .wdata  (Array_Wdata),
+                .rdata  (Data3)
+        );
         
-        case (current_state)
-            WAIT: begin
-                if (from_cpu_mem_req_valid) begin
-                    if (Cacheable)       next_state = TAG_RD;
-                    else if (from_cpu_mem_req) next_state = BYPASS_WR;
-                    else                 next_state = BYPASS_RD;
-                end
-            end
-            
-            TAG_RD: begin
-                if (Miss)       next_state = EVICT;
-                else if (Mem_req) next_state = CACHE_WR;
-                else            next_state = CACHE_RD;
-            end
-            
-            EVICT: begin
-                if (Dirty)    next_state = MEM_WR;
-                else          next_state = MEM_RD;
-            end
-             
-            MEM_WR: begin
-                if (from_mem_wr_req_ready) next_state = CACHE_WB;
-            end
-            
-            CACHE_WB: begin
-                if (from_mem_wr_data_ready && to_mem_wr_data_last) 
-                    next_state = MEM_RD;
-            end
-            
-            MEM_RD: begin
-                if (from_mem_rd_req_ready) next_state = RECV_MEM;
-            end
-             
-            RECV_MEM: begin
-                if (from_mem_rd_rsp_valid && from_mem_rd_rsp_last) 
-                    next_state = REFILL;
-            end
-            
-            REFILL: begin
-                if (Mem_req) next_state = CACHE_WR;
-                else         next_state = CACHE_RD;
-            end
-            
-            CACHE_WR:    next_state = WAIT;
-            
-            CACHE_RD:    next_state = CACHE_RESP;
-            
-            CACHE_RESP: begin
-                if (from_cpu_cache_rsp_ready) next_state = WAIT;
-            end
-            
-            BYPASS_RD: begin
-                if (from_mem_rd_req_ready) next_state = MEM_RESP;
-            end
-            
-            MEM_RESP: begin
-                if (from_mem_rd_rsp_valid && from_mem_rd_rsp_last) 
-                    next_state = CPU_RECV;
-            end
-            
-            CPU_RECV: begin
-                if (from_cpu_cache_rsp_ready) next_state = WAIT;
-            end
-            
-            BYPASS_WR: begin
-                if (from_mem_wr_req_ready) next_state = CPU_WB;
-            end
-            
-            CPU_WB: begin
-                if (from_mem_wr_data_ready && to_mem_wr_data_last) 
-                    next_state = WAIT;
-            end
-        endcase
-    end
-
-    // =========================================================================
-    // Output Logic
-    // =========================================================================
-    assign to_cpu_mem_req_ready  = (current_state == WAIT);
-    assign to_cpu_cache_rsp_valid= (current_state == CACHE_RESP) || 
-                                  (current_state == CPU_RECV);
-    
-    assign to_cpu_cache_rsp_data = (current_state == CACHE_RESP) ? 
-                                  (data_selected >> {offset, 3'b0}) :
-                                  (current_state == CPU_RECV) ? 
-                                  data_bypass : 32'b0;
-    
-    // Memory read interface
-    assign to_mem_rd_req_valid = (current_state == MEM_RD) || 
-                                (current_state == BYPASS_RD);
-    
-    assign to_mem_rd_req_addr  = (current_state == MEM_RD) ? 
-                                 {tag, index, 5'b0} : 
-                                 (current_state == BYPASS_RD) ? 
-                                 Address : 32'b0;
-                                 
-    assign to_mem_rd_req_len   = (current_state == MEM_RD) ? 8'd7 : 
-                                (current_state == BYPASS_RD) ? 8'd0 : 8'b0;
-                                
-    assign to_mem_rd_rsp_ready = (current_state == RECV_MEM) || 
-                                (current_state == MEM_RESP) || rst;
-    
-    // Memory write interface
-    assign to_mem_wr_req_valid = (current_state == MEM_WR) || 
-                                (current_state == BYPASS_WR);
-    
-    assign to_mem_wr_req_addr  = (current_state == MEM_WR) ? 
-                                 {tag_rdata[way_LRU[index]], index, 5'b0} : 
-                                 (current_state == BYPASS_WR) ? 
-                                 Address : 32'b0;
-                                 
-    assign to_mem_wr_req_len   = (current_state == MEM_WR) ? 8'd7 : 
-                                (current_state == BYPASS_WR) ? 8'd0 : 8'b0;
-                                
-    assign to_mem_wr_data_valid= (current_state == CACHE_WB) || 
-                                (current_state == CPU_WB);
-                                
-    assign to_mem_wr_data      = (current_state == CACHE_WB) ? data_wb : 
-                                (current_state == CPU_WB) ? Write_data : 32'b0;
-                                
-    assign to_mem_wr_data_strb = (current_state == CACHE_WB) ? 4'b1111 : 
-                                (current_state == CPU_WB) ? Write_strb : 4'b0;
-                                
-    assign to_mem_wr_data_last = (current_state == CACHE_WB && len == 0) ||
-                                (current_state == CPU_WB);
-
-    // =========================================================================
-    // Tag and Data Arrays Instantiation
-    // =========================================================================
-    genvar way_idx;
-    generate
-        for (way_idx = 0; way_idx < `CACHE_WAY; way_idx = way_idx + 1) begin : cache_ways
-            // Tag array
-            tag_array tags (
-                .clk   (clk),
-                .waddr (index),
-                .raddr (index),
-                .wen   (wen[way_idx]),
-                .wdata (tag),
-                .rdata (tag_rdata[way_idx])
-            );
-            
-            // Hit detection
-            assign tag_hit[way_idx] = valid_array[way_idx][index] && 
-                                     (tag_rdata[way_idx] == tag);
-            
-            // Data array
-            data_array datas (
-                .clk   (clk),
-                .waddr (index),
-                .raddr (index),
-                .wen   (wen[way_idx]),
-                .wdata (get_way_wdata(way_idx)),
-                .rdata (data_rdata[way_idx])
-            );
-            
-            // Write enable generation
-            assign wen[way_idx] = (current_state == REFILL && 
-                                  way_LRU[index] == way_idx) ||
-                                 (current_state == CACHE_WR && 
-                                  way_selected == way_idx);
-        end
-    endgenerate
-    
-    // Way write data selection function
-    function [`LINE_LEN-1:0] get_way_wdata;
-        input integer way;
-        begin
-            if (current_state == REFILL) begin
-                get_way_wdata = {
-                    data_recv[7], data_recv[6], data_recv[5], data_recv[4],
-                    data_recv[3], data_recv[2], data_recv[1], data_recv[0]
-                };
-            end
-            else if (current_state == CACHE_WR && way_selected == way) begin
-                get_way_wdata = data_rdata[way] & ~get_write_mask() | get_write_data();
-            end
-            else begin
-                get_way_wdata = 0;
-            end
-        end
-    endfunction
-    
-    // Helper functions for write data generation
-    function [`LINE_LEN-1:0] get_write_mask;
-        begin
-            get_write_mask = {
-                224'b0,
-                {{8{Write_strb[3]}}, {{8{Write_strb[2]}}, 
-                {{8{Write_strb[1]}}, {{8{Write_strb[0]}}}
-            } << {offset, 3'b0};
-        end
-    endfunction
-    
-    function [`LINE_LEN-1:0] get_write_data;
-        begin
-            get_write_data = {
-                224'b0,
-                (Write_data[31:24] & {8{Write_strb[3]}}),
-                (Write_data[23:16] & {8{Write_strb[2]}}),
-                (Write_data[15:8]  & {8{Write_strb[1]}}),
-                (Write_data[7:0]   & {8{Write_strb[0]}})
-            } << {offset, 3'b0};
-        end
-    endfunction
-
-    // =========================================================================
-    // Way Selection Logic
-    // =========================================================================
-    assign way_selected = 
-        tag_hit[0] ? 2'd0 :
-        tag_hit[1] ? 2'd1 :
-        tag_hit[2] ? 2'd2 :
-        tag_hit[3] ? 2'd3 : 2'd0; // Default to way0 if no hit (shouldn't happen)
-        
-    assign data_selected = data_rdata[way_selected];
-
-    // =========================================================================
-    // LRU Management
-    // =========================================================================
-    genvar set_idx;
-    generate
-        for (set_idx = 0; set_idx < `CACHE_SET; set_idx = set_idx + 1) begin : lru_management
-            // LRU way selection
-            assign way_LRU[set_idx] = get_lru_way(set_idx);
-            
-            function [1:0] get_lru_way;
-                input integer set;
-                begin
-                    // Find first invalid way
-                    if (!valid_array[0][set]) get_lru_way = 2'd0;
-                    else if (!valid_array[1][set]) get_lru_way = 2'd1;
-                    else if (!valid_array[2][set]) get_lru_way = 2'd2;
-                    else if (!valid_array[3][set]) get_lru_way = 2'd3;
-                    // If all valid, select least recently used
-                    else begin
-                        if (LRU_cnt[0][set] >= LRU_cnt[1][set] &&
-                            LRU_cnt[0][set] >= LRU_cnt[2][set] &&
-                            LRU_cnt[0][set] >= LRU_cnt[3][set]) 
-                            get_lru_way = 2'd0;
-                        else if (LRU_cnt[1][set] >= LRU_cnt[0][set] &&
-                                 LRU_cnt[1][set] >= LRU_cnt[2][set] &&
-                                 LRU_cnt[1][set] >= LRU_cnt[3][set]) 
-                            get_lru_way = 2'd1;
-                        else if (LRU_cnt[2][set] >= LRU_cnt[0][set] &&
-                                 LRU_cnt[2][set] >= LRU_cnt[1][set] &&
-                                 LRU_cnt[2][set] >= LRU_cnt[3][set]) 
-                            get_lru_way = 2'd2;
-                        else 
-                            get_lru_way = 2'd3;
-                    end
-                end
-            endfunction
-        end
-    endgenerate
-
-    // =========================================================================
-    // Cache Data Path
-    // =========================================================================
-    always @(posedge clk) begin
-        // Capture CPU request at WAIT state
-        if (current_state == WAIT && from_cpu_mem_req_valid) begin
-            Address    <= from_cpu_mem_req_addr;
-            Write_data <= from_cpu_mem_req_wdata;
-            Write_strb <= from_cpu_mem_req_wstrb;
-            Mem_req    <= from_cpu_mem_req;
-        end
-        
-        // Reset initialization
-        if (rst) begin
-            integer i, j;
-            for (i = 0; i < `CACHE_WAY; i = i + 1) begin
-                for (j = 0; j < `CACHE_SET; j = j + 1) begin
-                    valid_array[i][j] <= 1'b0;
-                    dirty_array[i][j] <= 1'b0;
-                    LRU_cnt[i][j] <= 4'd0;
-                end
-            end
-        end 
-        else begin
-            // Eviction handling
-            if (current_state == EVICT) begin
-                valid_array[way_LRU[index]][index] <= 1'b0; // Invalidate
-                len <= 3'b0; // Initialize write counter
-            end
-            
-            // Cache write-back handling
-            if (current_state == CACHE_WB) begin
-                if (from_mem_wr_data_ready) begin
-                    data_wb <= data_rdata[way_LRU[index]] >> {len, 5'b0};
-                    len <= len + 1;
-                end
-            end
-            
-            // Memory read handling
-            if (current_state == MEM_RD) begin
-                len <= 3'b0; // Initialize read counter
-            end
-            
-            // Receive memory data
-            if (current_state == RECV_MEM && from_mem_rd_rsp_valid) begin
-                data_recv[len] <= from_mem_rd_rsp_data;
-                len <= len + 1;
-            end
-            
-            // Cache refill
-            if (current_state == REFILL) begin
-                valid_array[way_LRU[index]][index] <= 1'b1;
-                dirty_array[way_LRU[index]][index] <= 1'b0;
-                LRU_cnt[way_LRU[index]][index] <= 4'd0;
-            end
-            
-            // Update LRU counters on cache hit
-            if (current_state == CACHE_RESP && from_cpu_cache_rsp_ready) begin
-                integer way;
-                for (way = 0; way < `CACHE_WAY; way = way + 1) begin
-                    if (way != way_selected) begin
-                        LRU_cnt[way][index] <= LRU_cnt[way][index] + 1;
-                    end
-                end
-            end
-            
-            // Set dirty bit on write
-            if (current_state == CACHE_WR) begin
-                dirty_array[way_selected][index] <= 1'b1;
-            end
-            
-            // Bypass read handling
-            if (current_state == MEM_RESP && from_mem_rd_rsp_valid) begin
-                data_bypass <= from_mem_rd_rsp_data;
-            end
-        end
-    end
 
 endmodule
