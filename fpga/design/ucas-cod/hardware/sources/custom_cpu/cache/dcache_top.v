@@ -2,6 +2,7 @@
 
 `define CACHE_SET    8
 `define CACHE_WAY    4
+`define CACHE_SET_WD    3
 `define TAG_LEN      24
 `define LINE_LEN     256
 
