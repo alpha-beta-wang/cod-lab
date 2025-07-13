@@ -141,9 +141,6 @@ module icache_top (
 	wire [2:0] word_offset;// offset对应的字
 	assign word_offset = offset[4:2];
 
-	// wire [31:0] selected_instr;// 提取指令
-	// assign selected_instr = hit_block_data >> (word_offset * 32);
-
 	// 未命中时的突发读取
 	assign to_mem_rd_req_valid = state[5]; // MEM_RD
 	assign to_mem_rd_req_addr = {tag, index, 5'b0}; // 32字节对齐
@@ -158,8 +155,8 @@ module icache_top (
 			recv_data[recv_cnt * 32 +: 32] <= from_mem_rd_rsp_data;
 			recv_cnt <= recv_cnt + 1;
 		end else if (!state[6]) begin
-			recv_cnt <= 3'b0; // 重置接收计数器
-			recv_data <= 256'b0; // 重置接收数据 // 
+			recv_cnt <= 3'b0;
+			recv_data <= 256'b0;
 		end
 	end
 
@@ -168,7 +165,7 @@ module icache_top (
 	// 填充数据到缓存
 	reg [1:0] refill_cnt [`CACHE_SET-1:0];
 	
-	always @(posedge clk) begin // or posedge rst?
+	always @(posedge clk) begin
 		if (rst) begin
 			valid_array[0][0] <= 0; valid_array[0][1] <= 0; valid_array[0][2] <= 0; valid_array[0][3] <= 0;
 			valid_array[1][0] <= 0; valid_array[1][1] <= 0; valid_array[1][2] <= 0; valid_array[1][3] <= 0;
@@ -181,7 +178,7 @@ module icache_top (
 		end
 		else if (state[7]) begin // REFILL
 			// 填充数据到缓存
-				valid_array[index][refill_cnt[index]] <= 1'b1;// 需等recv_cnt == 3'b111?
+				valid_array[index][refill_cnt[index]] <= 1'b1;
 				tag_array[index][refill_cnt[index]] <= tag;
 				data_array[index][refill_cnt[index]] <= recv_data;
 				refill_cnt[index] <= refill_cnt[index] + 1; // 更新填充计数器
@@ -192,7 +189,6 @@ module icache_top (
 	reg [31:0] inst_data;
 	always @(posedge clk) begin
 		if (state[3]) begin // CACHE_RD
-			// inst_data <= selected_instr;
 			inst_data <= hit_block_data >> (word_offset * 32);
 		end else if (state[7]) begin // REFILL
 			inst_data <= recv_data[offset[4:2]*32 +: 32];
